@@ -1,90 +1,90 @@
 # ForeverRecipes
 
-Built for **WoW Forever**. Current version: **2.15.6**.
+为 **魔兽世界「无限服」（WoW Forever）** 制作。当前版本：**2.15.6**。
 
-ForeverRecipes follows your WoW client language by default and falls back to English for unsupported languages. To change the addon language, open **Professions > Filter > Language**, turn off **Use the game language**, choose a language, and select **Reload UI**. The setting is shared across characters.
+ForeverRecipes 默认跟随游戏客户端语言，对不支持的语言回退为英文。要切换插件语言，打开 **专业 > 筛选 > 语言**，关闭 **使用游戏语言**，选择语言后点击 **重载界面**。该设置对所有角色共享。
 
-Full Gamepad UI compatibility in Blizzard's Professions window, including recipe browsing, favorites, reagents, Back navigation, native-styled Filter menus and Changelog scrolling.
+完整兼容暴雪原生专业窗口的手柄界面，包括配方浏览、收藏、材料、返回导航、原生风格的筛选菜单与更新日志滚动。
 
-Under **Filter > Source**, use **Crafted item** (**All items**, **BoP (Bind on pickup)**, **BoE (Bind on equip)**, **Unbound**) and **Recipe item** (**All**, **Tradeable**, **Non-tradeable**) to filter learned and missing recipes by binding. Recipes with both tradeable and bind-on-pickup versions appear under either filter. Hover **Sold by** or **Quest** to check reputation for that source. You can still learn a tradeable recipe acquired from another player without meeting the vendor’s purchase requirement.
+在 **筛选 > 来源** 下，可用 **制作物品**（**全部物品**、**拾取绑定**、**装备绑定**、**不绑定**）与 **配方物品**（**全部**、**可交易**、**不可交易**）按绑定状态筛选已学和缺失配方。同时存在可交易与拾取绑定版本的配方会出现在两种筛选下。悬停 **商人出售** 或 **任务** 可查看该来源所需声望。即使未满足商人的购买条件，只要从其他玩家处获得可交易配方，仍可学习。
 
-Browse learned and missing recipes inside Blizzard's native Professions window, with source details, reagent navigation, crafting costs, skill-up chances and profit estimates.
+在暴雪原生专业窗口中浏览已学与缺失配方，查看来源详情、材料跳转、制作成本、技能升级概率与收益预估。
 
-The expanded recipe catalog includes recorded specialization requirements. Hover over **Trainers** to check for a higher skill requirement than the schematic or an **Availability unconfirmed** warning. Seasonal recipes awaiting availability confirmation are hidden from the addon catalog.
+扩充后的配方库记录了专精要求。悬停 **训练师** 可检查是否存在高于图纸要求的技能等级，或「可用性未确认」警告。等待确认开放的活动配方暂不收录进插件目录。
 
-Hover over **Required** for recipe requirements. Use the specialization chip beside the recipe sources for unlock quests and waypoints to known quest starters.
+悬停 **需要** 查看配方学习要求。使用配方来源旁的专精标签查看解锁任务，以及指向已知任务发布者的路径点。
 
-## Installation
+## 安装
 
-Place the **ForeverRecipes** folder in `_forever_/Interface/AddOns/`, with `ForeverRecipes.toc` directly inside it. Restart the client for a new installation; use `/reload` after updating an installed copy. Open Professions with **K**.
+将 **ForeverRecipes** 文件夹放入 `_forever_/Interface/AddOns/`，确保 `ForeverRecipes.toc` 直接位于该文件夹内。首次安装需重启客户端；更新已安装的副本后使用 `/reload` 即可。按 **K** 打开专业窗口。
 
-No additional addons are required. Optional integrations are Auctionator, AuctionMaster, TradeSkillMaster (TSM), WaypointUI, TomTom, Questie and QuestieDB. Settings and saved auction prices are shared across characters.
+无需额外插件。可选联动插件包括 Auctionator、AuctionMaster、TradeSkillMaster（TSM）、WaypointUI、TomTom、Questie 与 QuestieDB。设置与保存的拍卖价格在所有角色间共享。
 
-With TSM, disable its crafting window and use Blizzard's native Professions window. Automatic pricing prefers Auctionator, then AuctionMaster, then TSM; when multiple auction addons are loaded, choose a specific **Price source** under **Filter > Options > Auction House**. TSM uses minimum buyout, falling back to market value; its database must contain prices. The built-in scan button sits inside the Auction House footer bar, hides while any of these pricing addons is loaded, and can also be hidden under **Filter > Options > Auction House**.
+使用 TSM 时，请关闭其制作窗口，改用暴雪原生专业窗口。自动取价优先使用 Auctionator，其次 AuctionMaster，再次 TSM；同时加载多个拍卖插件时，可在 **筛选 > 选项 > 拍卖行** 中指定 **价格来源**。TSM 采用最低一口价，若不存在则回退到市场价值，其数据库需包含价格数据。内置扫描按钮位于拍卖行底栏，加载上述任一取价插件时会自动隐藏，也可在 **筛选 > 选项 > 拍卖行** 中手动隐藏。
 
-## Features
+## 功能
 
-- Customize the recipe list columns under **Filter > Sort**. Each profession remembers its choices across characters.
-- Enable **Learned categories first** below **Categories** in the Sort menu for separate collapsible Learned and Unlearned sections with matching category names. Favorites stays above both. The option is off by default, remembered across characters, and cleared by the filter-reset X.
-- Favorite learned and missing recipes using the star at the top of the selected recipe details or its right-click menu. Matching favorites appear at the top in every sort, even without a sort estimate. Use `+` or `-` on a section header to expand or collapse it. Unlearned favorites follow your character and remain favorited when learned. Stars are disabled in linked views.
-- Browse learned and missing recipes with item Level and recipe Skill ranges, source and appearance filters.
-- Open **Gathering** in Herbalism, Mining, Fishing, or Skinning to browse materials and skill requirements. Choose **Locations** to place a waypoint at the zone center or instance entrance.
-- Skinning locations show the recorded creature level range and up to five of the most frequently skinned creatures per zone.
-- Skinning’s **Skill-up chance (est.)** uses the recorded source creature level closest to yours that you can skin. If you’re below the requirement, it shows the lowest recorded source level. Hover it to compare nearby source levels and see your Working Overtime multiplier. The hover shows at most one **0%** row and one **Below requirement** row.
-- Hover **Required** in Skinning to see the skill needed for each recorded creature level. Red means your skill is too low, and green means you meet the requirement.
-- Includes camping recipes for Herbalism, Skinning and Fishing.
-- With QuestieDB, camping quest sources and starting prerequisites follow your character's race.
-- Blizzard's Slots, Have Materials and Has skill up filters also apply to missing recipes, including direct enchants, using your client language.
-- Enable **Ignore vendor reagents** below **Have Materials** to include recipes missing only confirmed unlimited-stock vendor supplies sold to your faction. Other reagents must be in your bags or bank. Unchecking **Have Materials** turns off both materials checks. The preference is saved across characters, and the filter-reset X clears it.
-- Compare crafting costs, skill-up chances and estimated returns. **Net gold** shows gains with a plus sign and losses with a minus sign. Enable **Per skill-up** to compare craft cost or net gold per skill point.
-- Skill-up chance, Craft cost and Net gold can show recipes above your current skill with red learning requirements. Future recipes show the amount per craft even with **Per skill-up** enabled.
-- Skill-up chance mixes future recipes by their estimated chance from known thresholds, while retaining the red learning requirement. Hover a future recipe for its sorting estimate.
-- **Skill-up chance** keeps 0% recipes at the bottom. Enable **Has skill up** to hide them.
-- Find trainers, vendors, quests and up to five creature drops plus five other sources per recipe item. Each list favors drop rates backed by more observations and shows the recorded chances from highest to lowest.
-- **Filter > Source > Interactable** finds recipes learned through NPC dialogue, objects or special encounters. Hover for instructions or click to mark the NPC or dungeon entrance. Locked encounters remain under **Source locked**.
-- **Source locked** marks recipes whose recorded sources are all unavailable. Hover over the adjacent source to see where to go and what you’ll need when it opens. Uncheck **Source locked** under **Filter > Source** to hide these recipes.
-- View World Map and Minimap pins for vendors selling unlearned recipes for your learned professions, and see their unlearned recipes when hovering the vendor NPC in the world. Hover a pin for recipes, requirements, and costs. Left-click a pin to set a waypoint or zoom into a cluster. On the ForeverRecipes World Map icon, **Left-click** toggles Zone map pins, **Shift + Left-click** toggles Continent map pins, **Shift + Right-click** toggles Azeroth map pins, and **Right-click** toggles Minimap pins. All map pin settings (**Azeroth map**, **Continent maps**, **Zone maps**, and **Minimap pins**) are available in **Professions > Filter > Options > Maps & vendors**.
-- In Desolace, both centaur quartermasters can appear on the maps until you reach Friendly with one clan. **Sold by** keeps both vendors. Your clan’s name turns green, while the required rank stays red until you meet it.
-- Follow craftable reagents to their recipes and return with **Back**.
-- Scroll source lists and recipe choices with the mouse wheel or Gamepad right stick (R icon); use arrows or the D-pad to choose an entry. Gamepad button hints show Select and Back using your controller icon style. Vendor lists show known seller prices and bundle quantities; drop lists retain creature, world and container sources, including unknown chances and unmapped locations. Recipe-list refreshes wait until combat ends in Gamepad UI mode.
-- Show crafting and disenchant estimates on item tooltips. Recipe details cover a whole craft; item tooltips cover one item.
+- 在 **筛选 > 排序** 中自定义配方列表列，每个专业的选择在所有角色间分别记忆。
+- 在排序菜单的 **分类** 下方开启 **已学分类优先**，可将已学与未学配方拆成两个可折叠区块，分类名称一一对应。收藏始终位于两者之上。该选项默认关闭、跨角色记忆，筛选重置的 **X** 会清除它。
+- 在选中配方的详情顶部用星标，或在其右键菜单中收藏已学与缺失配方。匹配的收藏在任何排序下都置顶，即使没有排序估值。点击区块标题的 `+` 或 `-` 可展开或折叠。未学收藏会跟随角色，学会后仍保持收藏状态。联动视图中禁用星标。
+- 按物品等级与配方技能区间浏览已学和缺失配方，支持来源与外观筛选。
+- 在草药学、采矿、钓鱼或剥皮中打开 **采集**，浏览材料与技能要求。选择 **地点** 可在区域中心或副本入口设置路径点。
+- 剥皮地点会显示记录的生物等级区间，以及每个区域最常剥皮的最多五种生物。
+- 剥皮的 **升级概率（预估）** 使用记录的来源生物中，最接近你等级且可剥皮的那个等级。若低于要求，则显示最低的记录来源等级。悬停可对比附近来源等级，并查看你的「加班」加成倍率。提示中最多显示一行 **0%** 与一行 **低于要求**。
+- 在剥皮中悬停 **需要**，可查看各记录生物等级所需的技能。红色表示技能不足，绿色表示已满足要求。
+- 包含草药学、剥皮与钓鱼的蹲点配方。
+- 配合 QuestieDB 时，蹲点任务来源与起始前置条件会跟随你的角色种族。
+- 暴雪自带的 **装备槽位**、**有材料** 与 **可升级** 筛选同样适用于缺失配方，包括直接附魔，并使用客户端语言。
+- 在 **有材料** 下方开启 **忽略商人材料**，可将仅缺少已确认无限库存、且出售给你所属阵营的商人补给品的配方一并计入；其余材料须在背包或银行中。取消勾选 **有材料** 会同时关闭两项材料检查。该偏好跨角色保存，筛选重置 **X** 会清除它。
+- 对比制作成本、升级概率与预估收益。**净金币** 以加号显示收益、减号显示亏损。开启 **每点技能** 可按每点技能对比制作成本或净金币。
+- 升级概率、制作成本与净金币可显示高于当前技能的配方，并以红色标注学习要求。即使开启 **每点技能**，未来配方仍显示单次制作金额。
+- 升级概率对未来配方按已知阈值估算概率混排，同时保留红色的学习要求。悬停未来配方可查看其排序估值。
+- **升级概率** 始终将 0% 配方排在底部。开启 **可升级** 可隐藏它们。
+- 每个配方物品可查询训练师、商人、任务，以及最多五种生物掉落与五种其他来源。每个列表优先展示观测样本更多的掉率，并按记录概率从高到低显示。
+- **筛选 > 来源 > 可交互** 可查找通过 NPC 对话、物件或特殊遭遇学会的配方。悬停查看说明，点击可标记 NPC 或副本入口。未开放的遭遇仍归在 **来源锁定** 中。
+- **来源锁定** 标记所记录来源全部不可用的配方。悬停相邻来源可查看开放后需要前往的地点与条件。在 **筛选 > 来源** 中取消勾选 **来源锁定** 即可隐藏这些配方。
+- 在世界地图与小地图上显示出售你已学专业未学配方的商人标记，悬停世界中的商人 NPC 也可查看其未学配方。悬停标记可查看配方、要求与成本。左键标记可设置路径点或放大聚集点。在 ForeverRecipes 世界地图图标上，**左键** 切换区域地图标记，**Shift + 左键** 切换大陆地图标记，**Shift + 右键** 切换艾泽拉斯地图标记，**右键** 切换小地图标记。全部地图标记设置（**艾泽拉斯地图**、**大陆地图**、**区域地图**、**小地图标记**）均可在 **专业 > 筛选 > 选项 > 地图与商人** 中找到。
+- 在凄凉之地，两个半人马军需官都会显示在地图上，直到你与其中一个氏族达到友善。**商人出售** 会同时保留两位商人：你所属氏族的名字显示为绿色，所需声望等级在达成前保持红色。
+- 跟随可制作材料跳转到对应配方，并用 **返回** 回到原处。
+- 可用鼠标滚轮或手柄右摇杆（R 图标）滚动来源列表与配方选项；用方向键或十字键选择条目。手柄按键提示按你的手柄图标风格显示「选择」与「返回」。商人列表显示已知的卖家价格与打包数量；掉落列表保留生物、世界与容器来源，包括未知概率与未标注坐标的地点。手柄界面下，配方列表刷新会等待战斗结束。
+- 在物品提示中显示制作与分解预估。配方详情覆盖整次制作，物品提示覆盖单件物品。
 
-Use **Search** to find learned and missing recipes by recipe, reagent, category, specialization, currency, or trade-in item name. Search `Merchant's Favor` to find recipes sold for that currency. For example, search `Runecloth` to find recipes that use it, or `Hammersmith` to find recipes that require Master Hammersmith.
+用 **搜索** 可按配方、材料、分类、专精、货币或兑换物品名称查找已学与缺失配方。搜索 `Merchant's Favor` 可找到以该货币出售的配方；例如搜索 `Runecloth` 查找用到符文布的配方，或搜索 `Hammersmith` 查找需要「大师级锻锤师」的配方。
 
-Use **Filter > My Specialization Only** to hide other branches while keeping general recipes. If you can learn a recipe from a schematic, it stays visible even when the filter hides a trainer from another branch. The checkbox becomes available after you learn a specialization. Hover over it or focus it with a controller to see the profession's specializations. Weaponsmiths can see all master branches until they choose one.
+用 **筛选 > 仅显示我的专精** 隐藏其他分支，同时保留通用配方。若可从图纸学会某配方，即使筛选隐藏了其他分支的训练师，它仍会显示。学会专精后该复选框才会启用。悬停或用手柄聚焦可查看该专业的专精分支。武器锻造师在选择分支前可看到全部大师分支。
 
-Use **Filter > Craftsman's Writs** in Alchemy, Blacksmithing, Engineering, Leatherworking, and Tailoring to show only recipes required for Craftsman's Writs alongside any sort. Select **Icons** in the **Sort** menu's left-column settings (enabled by default at **300/300**) to display specialization, Craftsman's Writ, and vendor currency or trade-in item icons beside matching recipes.
+在炼金、锻造、工程、制皮与裁缝中使用 **筛选 > 匠师文书**，可只显示匠师文书所需配方，并可与任意排序组合。在 **排序** 菜单左栏设置中选择 **图标**（默认在 **300/300** 时开启），可在匹配配方旁显示专精、匠师文书以及商人货币或兑换物品图标。
 
-Use the **Level** and **Skill** ranges below Search to narrow recipes by the crafted item’s required level and the recipe’s learning skill. Type minimum and maximum values at the ends of each bar; click the Level or Skill label to keep its maximum synced to your current level or skill. Tab moves between fields, Enter applies a value, and Escape cancels an edit. Skill ranges are saved per profession; Poisons use **Learn** for learning level. Blizzard’s filter-reset **X** also restores full ranges and turns off following. A gold selector border and gold maximum show when following is enabled.
+搜索下方的 **等级** 与 **技能** 区间可按制作物品的需求等级和配方学习技能进一步收窄结果。在滑条两端输入最小与最大值；点击「等级」或「技能」标签可让其上限跟随你当前的等级或技能。Tab 切换输入框，Enter 应用数值，Esc 取消编辑。技能区间按专业分别保存；毒药使用 **学习** 表示学习等级。暴雪的筛选重置 **X** 也会恢复完整区间并关闭跟随。开启跟随时，选择器边框与上限数值会显示为金色。
 
-Open **Filter > Forever Recipes** for other filters, sorting and display options. Level and Skill ranges apply in every sort mode. Under **Source**, choose **Vendor (Gold)** for coin purchases or **Vendor (Currency)** for currencies such as Merchant's Favor and Darkmoon Prize Tickets, plus trade-in items. Select several sources to include any of them. Recipe details show faction badges and suggest checking the neutral Auction House for tradeable recipes with known opposing-faction sources. **Always show learned recipes** can keep learned recipes visible through source filters; Level and Skill ranges still apply. Appearance filters always apply to learned recipes too. Open **Filter > Changelog** for update highlights.
+打开 **筛选 > forever 配方** 可找到其他筛选、排序与显示选项。等级与技能区间在所有排序模式下生效。在 **来源** 下，选择 **商人（金币）** 查找金币购买，或选择 **商人（货币）** 查找 Merchant's Favor、暗月奖券等货币以及兑换物品。可同时选中多个来源，满足任一即可。配方详情显示阵营徽章，并建议对已知有对立阵营来源的可交易配方前往中立拍卖行查看。**始终显示已学配方** 可让已学配方在来源筛选下依然可见；等级与技能区间仍然生效。外观筛选对已学配方也始终生效。打开 **筛选 > 更新日志** 查看近期更新亮点。
 
-Recipes with an unresolved slot mapping stay visible through slot filters.
+槽位映射尚未确定的配方不会被槽位筛选隐藏。
 
-Enchanting uses separate recipe groups: **Main Hand** shows staves, **Off Hand** shows off-hand enchants and crafted off-hands, **Shield** shows shield enchants, **Weapon** shows weapon enchants, and **2H Weapon** shows two-handed weapon enchants. Multiple checked slots combine their groups.
+附魔使用独立的配方分组：**主手** 显示法杖，**副手** 显示副手附魔与可制作副手，**盾牌** 显示盾牌附魔，**武器** 显示武器附魔，**双手武器** 显示双手武器附魔。勾选多个槽位时会合并其分组。
 
-Confirmed bind-on-pickup reagents are excluded from gold costs and profit estimates; you still need them to craft. Other missing reagent prices remain unavailable.
+已确认拾取绑定的材料不计入金币成本与收益预估，但制作时仍需用到。其他缺失材料的价格仍不可得。
 
-Prices and returns are estimates. Trainer fees and coin-only vendor offers include the 10% reputation discount at Honored or higher when the NPC's reputation faction is known. Coin-only vendor offers also include your committed Legacy Bartering bonus. Offers that require Merchant's Favor, other currencies, or items show their listed cost. Reagent cost estimates use unlimited-stock offers. Missing prices remain unavailable, and recorded sources do not guarantee current stock.
+价格与收益均为预估值。训练师费用及纯金币商人报价在已知 NPC 声望阵营时，会计入崇敬及以上的 10% 声望折扣。纯金币商人报价还会计入你已承诺的「传承易物」加成。需要 Merchant's Favor、其他货币或物品的报价按标价显示。材料成本预估使用无限库存报价。缺失价格仍不可得，且记录的来源不保证当前有货。
 
-In **Sold by** tooltips, yellow **Availability unconfirmed** text below a vendor name marks a historical limited-stock listing that may have changed in WoW Forever. If you find the recipe at an unconfirmed vendor, please leave the recipe and vendor names in a CurseForge comment. I'll update the listing when confirmed.
+在 **商人出售** 提示中，商人名称下方黄色的 **可用性未确认** 文字表示这是一条历史限量库存记录，在无限服中可能已发生变化。若你在未确认的商人处找到了配方，欢迎在 CurseForge 评论区留下配方名与商人名，确认后我会更新该条目。
 
-See [the full guide](CURSEFORGE.md) for controls and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for recent updates. To report a problem, include your profession, skill/cap, recipe or item, active sort and any Lua error. `/fr debug source` provides source diagnostics for the selected recipe.
+完整操作与排错说明见 [完整指南](CURSEFORGE.md)，近期更新见 [CHANGELOG.md](CHANGELOG.md)。反馈问题时请附上你的专业、技能/上限、配方或物品、当前排序以及任何 Lua 报错。`/fr debug source` 可为选中配方输出来源诊断信息。
 
-## Maintenance
+## 维护
 
-Targets interface **16001** and **Lua 5.1**. Read [AGENTS.md](AGENTS.md) before changing the addon. Never hand-edit the generated `Data/*.lua` tables.
+目标接口号 **16001**、**Lua 5.1**。修改插件前请先阅读 [AGENTS.md](AGENTS.md)。切勿手工编辑生成的 `Data/*.lua` 数据表。
 
-Generators in `tools/` and inputs, checks and handoffs in `.cache/` are local, ignored resources and are not included in a fresh clone. Preserve the existing tooling and validated inputs for rebuilds.
+`tools/` 中的生成器，以及 `.cache/` 中的输入、检查与交接文件均为本地忽略资源，不包含在全新克隆中。重新构建时请保留现有工具与已校验的输入。
 
-## AI assistance
+## AI 辅助
 
-I use AI assistance when developing ForeverRecipes. I review the code and take responsibility for its quality and maintenance.
+我在开发 ForeverRecipes 时使用 AI 辅助。我会审阅代码，并对其质量与维护负责。
 
-## Licence and credits
+## 许可与致谢
 
-Copyright (C) 2026 Ismail. **All Rights Reserved**, without warranty. Players may download, install, and use ForeverRecipes for personal gameplay in World of Warcraft; redistribution, modification, or reuse of the addon code or compiled tables requires prior written permission. See [LICENSE.md](LICENSE.md) for the full terms.
+Copyright (C) 2026 Ismail。**保留所有权利**，不提供任何担保。玩家可为个人游戏目的下载、安装并使用 ForeverRecipes；再分发、修改或复用插件代码及已编译数据表需事先获得书面许可。完整条款见 [LICENSE.md](LICENSE.md)。
 
-Locations may be approximate. Disenchant returns are estimates.
+地点坐标可能为近似值，分解收益为预估值。
 
-Third-party data and assets retain their respective rights. World of Warcraft is a trademark of Blizzard Entertainment. ForeverRecipes is independent and is not affiliated with or endorsed by Blizzard Entertainment or the optional addon authors. Optional addon files are not included.
+第三方数据与素材保留各自权利。World of Warcraft 是暴雪娱乐的商标。ForeverRecipes 为独立项目，与暴雪娱乐或可选插件作者无隶属关系，也未获其背书。可选插件文件不包含在本插件中。
