@@ -1,0 +1,534 @@
+-- ForeverRecipes | Core/Init.lua
+-- Bootstrap namespace (FR, ns.state, ns.internal), taint boundary helper (FR.CallNative),
+-- combat deferral, and shared item/money/text formatting utilities.
+
+local ADDON, ns = ...
+local FR = {}
+_G.ForeverRecipes = FR
+ns.FR = FR
+
+-- Shared mutable runtime state across modules (replaces former Core.lua file-scope locals).
+ns.state = {
+	currentLine = nil, -- profession line (164 etc.) of the open page
+	currentSpell = nil,
+	hooked = false,
+	panel = nil,
+	slider = nil,
+	sourcePanel = nil,
+	dropHover = nil,
+	activeDestinationMenu = nil,
+	sortComparatorMode = "categories",
+	infoCache = {},
+	lineLists = {},
+	sortMetrics = {},
+	nativeMissingMatches = {},
+	appearanceCache = {},
+	appearanceDirty = {},
+	auctionatorHooked = false,
+}
+
+-- Shared internal cross-module functions and constants (private to addon namespace).
+ns.internal = {}
+
+local S, F = ns.state, ns.internal
+
+-- Trial31 diagnostic control: row estimates on clean parent30.
+F.PROFESSION_ATTACHMENT_DISABLED = true
+
+ns.LineSet = { [164] = true, [165] = true, [171] = true, [182] = true, [185] = true, [186] = true, [197] = true, [202] = true, [333] = true, [356] = true, [393] = true, [129] = true, [40] = true }
+
+ -- profession line (164 etc.) of the open page
+F.DEFAULT_GROUP = 2
+
+function F.Print(...)
+	print("|cff33ff99ForeverRecipes|r:", ...)
+end
+
+-- Enter the original Blizzard Lua method through the client's taint boundary.
+-- Keep addon preparation outside this call; never wrap protected gamepad APIs.
+function FR.CallNative(func, ...)
+	if type(securecallfunction) == "function" then return securecallfunction(func, ...) end
+	return func(...)
+end
+
+function F.IsSecretValue(value)
+	if type(value) == "nil" then return false end
+	if type(issecretvalue) == "function" and issecretvalue(value) then return true end
+	if type(canaccessvalue) == "function" and not canaccessvalue(value) then return true end
+	return false
+end
+
+function FR.DeferProfessionInit(page, info, ...)
+	if InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
+		and InCombatLockdown and InCombatLockdown() then
+		FR.pendingProfessionInit = {page = page, info = info, args = {...}, count = select("#", ...)}
+		return true
+	end
+	-- A native refresh after combat can satisfy the pending work before our event.
+	FR.pendingProfessionInit = nil
+	return false
+end
+
+function FR.FlushProfessionInit()
+	if InCombatLockdown and InCombatLockdown() then return end
+	local pending = FR.pendingProfessionInit
+	FR.pendingProfessionInit = nil
+	if pending and pending.page == FR.page and pending.page:IsVisible() then
+		pending.page:Init(pending.info, unpack(pending.args, 1, pending.count))
+	end
+end
+
+function F.SpellKnown(id)
+	if C_SpellBook and C_SpellBook.IsSpellKnown then return C_SpellBook.IsSpellKnown(id) end
+	return IsSpellKnown and IsSpellKnown(id)
+end
+
+function F.IsProfessionAt300(info)
+	return info and info.skillLevel == 300
+		and (info.maxSkillLevel or info.skillMax or info.skillCap) == 300 or false
+end
+
+function F.GuessLine(professionInfo)
+	if not professionInfo then return end
+	for _, key in ipairs({ "professionID", "parentProfessionID", "skillLineID" }) do
+		local v = professionInfo[key]
+		if v and ns.LineSet[v] then return v end
+	end
+end
+
+function F.ResolveProfessionLine(professionInfo)
+	local line = F.GuessLine(professionInfo)
+	if line then return line end
+	if F.IsLinkedView and F.IsLinkedView() then return nil end
+	if C_TradeSkillUI and type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
+		local ok, base = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+		if ok then
+			line = F.GuessLine(base)
+			if line then return line end
+		end
+	end
+	if Professions and type(Professions.GetProfessionInfo) == "function" then
+		local ok, current = pcall(Professions.GetProfessionInfo)
+		if ok then
+			line = F.GuessLine(current)
+			if line then return line end
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- Names
+----------------------------------------------------------------------
+
+local requestedItemData, pendingItemData = {}, {}
+
+function F.RequestItemData(id, consumer)
+	if type(id) ~= "number" or id <= 0 then return end
+	if requestedItemData[id] == "loaded" then return end
+	local pending = pendingItemData[id]
+	if not pending then pending = {}; pendingItemData[id] = pending end
+	pending[consumer] = true
+	-- A failed or incomplete response must not trigger another request on
+	-- every redraw. A later native notification can still supply the data.
+	if requestedItemData[id] or not (C_Item and C_Item.RequestLoadItemDataByID) then return end
+	requestedItemData[id] = true
+	if not pcall(C_Item.RequestLoadItemDataByID, id) then requestedItemData[id] = "failed" end
+end
+
+function F.IsItemDataPending(id)
+	return requestedItemData[id] == true
+end
+
+function F.MarkItemDataFailed(id)
+	if not F.IsItemDataPending(id) then return end
+	requestedItemData[id] = "failed"
+	return pendingItemData[id]
+end
+
+function F.TakePendingItemData(id)
+	local pending = pendingItemData[id]
+	pendingItemData[id] = nil
+	if pending then requestedItemData[id] = "loaded" end
+	return pending
+end
+
+function F.ItemName(id)
+	local name = C_Item.GetItemNameByID(id)
+	if not name then
+		F.RequestItemData(id, "details")
+		return ns.Format("item %d", id)
+	end
+	return name
+end
+
+function F.Money(c)
+	return C_CurrencyInfo.GetCoinTextureString(c)
+end
+
+function F.VendorPaymentInfo(payment, consumer)
+	local name, icon = payment.name
+	if not payment.id then return name end
+	if payment.kind == "currency" then
+		local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and C_CurrencyInfo.GetCurrencyInfo(payment.id)
+		if info then name, icon = info.name or name, info.iconFileID end
+	elseif C_Item then
+		local getIcon = C_Item.GetItemIconByID or GetItemIcon
+		icon = getIcon and getIcon(payment.id)
+		local localized = C_Item.GetItemNameByID and C_Item.GetItemNameByID(payment.id)
+		name = localized or name
+		if not icon or icon == 0 or (consumer == "rowIcons" and not localized) then
+			F.RequestItemData(payment.id, consumer or "details")
+		end
+	end
+	if icon == 0 then icon = nil end
+	return name, icon
+end
+
+function F.FormatCurrencyCost(cost, consumer, vendorNpcID, linked)
+	if not cost then return end
+	local applyDiscount = vendorNpcID and not linked
+	if applyDiscount then
+		for _, payment in ipairs(cost) do
+			if payment.kind ~= "money" then
+				applyDiscount = false
+				break
+			end
+		end
+	end
+	local parts = {}
+	for _, payment in ipairs(cost) do
+		local amount, name, icon = payment.amount, payment.name
+		if payment.kind == "money" then
+			if applyDiscount then amount = ns.Crafting.VendorBundlePrice(amount, vendorNpcID) end
+			parts[#parts + 1] = F.Money(amount)
+		else
+			name, icon = F.VendorPaymentInfo(payment, consumer)
+			parts[#parts + 1] = icon and ("%d |T%s:0|t"):format(amount, icon)
+				or ns.Format("%d %s", amount, name)
+		end
+	end
+	return table.concat(parts, " + ")
+end
+
+function F.Colored(text, color)
+	return ("|cff%s%s|r"):format(color, text)
+end
+
+-- Recycled tooltip lines can inherit a face that lacks the selected locale's script.
+-- Restore recycled font strings before the shared tooltip displays other content.
+local originalFonts = setmetatable({}, { __mode = "k" })
+local hookedLocalizedTooltips = setmetatable({}, { __mode = "k" })
+local tooltipLineSides = { "TextLeft", "TextRight" }
+local chineseTooltipPattern = "[\227-\233][\128-\191][\128-\191]"
+local tooltipFontByLocale = {
+	ruRU = { pattern = "[\208\209][\128-\191]", files = { "Fonts\\FRIZQT___CYR.TTF" } },
+	koKR = { pattern = "[\234-\237][\128-\191][\128-\191]", files = { "Fonts\\2002.TTF", "Fonts\\2002B.TTF" } },
+	zhCN = { pattern = chineseTooltipPattern, files = { "Fonts\\ARKai_T.ttf", "Fonts\\ARHei.ttf" } },
+	zhTW = { pattern = chineseTooltipPattern, files = { "Fonts\\blei00d.TTF", "Fonts\\bKAI00M.TTF", "Fonts\\bHEI01B.TTF" } },
+}
+local availableTooltipFonts = {}
+F.USE_LOCALIZED_TOOLTIP_FONT = tooltipFontByLocale[ns.locale] ~= nil
+
+function F.LocalizedTooltipFont(text, locale)
+	locale = locale or ns.locale
+	local tooltipFont = tooltipFontByLocale[locale]
+	if not tooltipFont or type(text) ~= "string" or F.IsSecretValue(text) or not text:find(tooltipFont.pattern) then return end
+	local availableTooltipFont = availableTooltipFonts[locale]
+	if availableTooltipFont == nil then
+		availableTooltipFont = false
+		local isKnown = C_UIFileAsset and C_UIFileAsset.IsKnownFile
+		for _, file in ipairs(tooltipFont.files) do
+			if not isKnown or isKnown(file) then
+				availableTooltipFont = file
+				break
+			end
+		end
+		availableTooltipFonts[locale] = availableTooltipFont
+	end
+	return availableTooltipFont or nil
+end
+
+function F.LocalizedTooltipText(text)
+	-- The bundled Cyrillic face has no middle dot or mathematical minus.
+	if ns.locale ~= "ruRU" or type(text) ~= "string" or F.IsSecretValue(text) then return text end
+	return (text:gsub(" · ", ", "):gsub("−", "-"))
+end
+
+function F.SetTooltipFieldText(field, text, fontObject)
+	if F.USE_LOCALIZED_TOOLTIP_FONT then
+		local file, size, flags = fontObject:GetFont()
+		if file and size then field:SetFont(F.LocalizedTooltipFont(text) or file, size, flags) end
+		text = F.LocalizedTooltipText(text)
+	end
+	field:SetText(text)
+end
+
+function F.RestoreTooltipFontString(fontString, file, size, flags, fontObject)
+	if not fontString then return end
+	if fontObject and fontString.SetFontObject then
+		-- In WoW, calling SetFont() does not clear a FontString's FontObject pointer,
+		-- so SetFontObject(original) alone is a no-op. Switch through another
+		-- FontObject (or nil) first so the engine re-applies the native FontFamily
+		-- and clears local SetFont overrides.
+		local resetFont = (GameFontNormal and GameFontNormal ~= fontObject and GameFontNormal)
+			or (GameFontHighlight and GameFontHighlight ~= fontObject and GameFontHighlight)
+			or nil
+		fontString:SetFontObject(resetFont)
+		fontString:SetFontObject(fontObject)
+		if fontString.GetFont then
+			local restoredFile, restoredSize, restoredFlags = fontString:GetFont()
+			local sameFile = type(restoredFile) == "string" and type(file) == "string"
+				and restoredFile:lower() == file:lower()
+			local sameSize = type(restoredSize) == "number" and type(size) == "number"
+				and math.abs(restoredSize - size) < 0.05
+			if sameFile and sameSize and (restoredFlags or "") == (flags or "") then
+				return
+			end
+		else
+			return
+		end
+	end
+	if file and size and fontString.SetFont then
+		fontString:SetFont(file, size, flags)
+	end
+end
+
+local function RestoreLocalizedTooltipFonts(tooltip)
+	local fonts = originalFonts[tooltip]
+	if not fonts then return end
+	originalFonts[tooltip] = nil
+	for line, original in pairs(fonts) do
+		F.RestoreTooltipFontString(line, original.file, original.size, original.flags, original.fontObject)
+	end
+end
+
+function F.ApplyLocalizedTooltipFonts(tooltip, firstLine)
+	local name = tooltip:GetName()
+	if not name then return end
+	local fonts = originalFonts[tooltip] or {}
+	for index = firstLine, tooltip:NumLines() do
+		for _, side in ipairs(tooltipLineSides) do
+			local line = _G[name .. side .. index]
+			local text = line and line:IsShown() and line:GetText()
+			local font = F.LocalizedTooltipFont(text)
+			if font and not fonts[line] then
+				local file, size, flags = line:GetFont()
+				local fontObject = line.GetFontObject and line:GetFontObject()
+				if file and size and file ~= font and line:SetFont(font, size, flags) ~= false then
+					fonts[line] = { file = file, size = size, flags = flags, fontObject = fontObject }
+				end
+				local display = F.LocalizedTooltipText(text)
+				if display ~= text then line:SetText(display) end
+			end
+		end
+	end
+	if not next(fonts) then return end
+	originalFonts[tooltip] = fonts
+	if not hookedLocalizedTooltips[tooltip] then
+		hookedLocalizedTooltips[tooltip] = true
+		tooltip:HookScript("OnTooltipCleared", RestoreLocalizedTooltipFonts)
+		tooltip:HookScript("OnHide", RestoreLocalizedTooltipFonts)
+	end
+end
+
+-- Addon-owned tooltip frame so addon hovers never mutate Blizzard's shared GameTooltip
+-- (native bag item buttons read shared GameTooltip state on right-click).
+local ownTooltip, ownTooltipGameHooked
+
+local function ClearOwnTooltip(tip)
+	if tip.ClearLines then tip:ClearLines() end
+	if tip.ClearHandlerInfo then tip:ClearHandlerInfo() end
+	if tip.ClearPadding then tip:ClearPadding() end
+end
+
+function F.ConfigureOwnTooltip(tip)
+	if not tip or not tip.SetScript then return end
+	-- Override GameTooltipTemplate's default OnHide/OnUpdate so addon tooltips
+	-- never call Blizzard's global GameTooltip_OnHide / GameTooltip_OnUpdate.
+	tip:SetScript("OnHide", ClearOwnTooltip)
+	tip:SetScript("OnUpdate", nil)
+end
+
+function F.GetOwnTooltip()
+	if not ownTooltip and type(CreateFrame) == "function" then
+		-- Use the community "NotGameTooltip*" naming protocol so item-tooltip addons
+		-- (Auctionator, etc.) append their lines while staying isolated from GameTooltip.
+		local ok, tip = pcall(CreateFrame, "GameTooltip", "NotGameTooltipForeverRecipes", UIParent, "GameTooltipTemplate")
+		if ok and tip and tip.SetOwner and tip.AddLine and tip.Show then
+			if tip.SetFrameStrata then tip:SetFrameStrata("TOOLTIP") end
+			if SharedTooltip_SetBackdropStyle and GAME_TOOLTIP_BACKDROP_STYLE_DEFAULT then
+				pcall(SharedTooltip_SetBackdropStyle, tip, GAME_TOOLTIP_BACKDROP_STYLE_DEFAULT)
+			end
+			F.ConfigureOwnTooltip(tip)
+			ownTooltip = tip
+			if not ownTooltipGameHooked and GameTooltip and GameTooltip.HookScript then
+				ownTooltipGameHooked = true
+				GameTooltip:HookScript("OnShow", function()
+					if ownTooltip and ownTooltip:IsShown() then ownTooltip:Hide() end
+				end)
+			end
+		end
+	end
+	return ownTooltip or GameTooltip
+end
+
+function F.OwnTooltip(owner, anchor)
+	local tip = F.GetOwnTooltip()
+	if not tip then return nil end
+	if GameTooltip and GameTooltip.IsOwned and owner and GameTooltip:IsOwned(owner) then
+		GameTooltip:Hide()
+	end
+	if tip == ownTooltip and tip.ClearHandlerInfo then tip:ClearHandlerInfo() end
+	tip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+	return tip
+end
+
+-- Use Blizzard's GameTooltip for genuine item and spell hovers so third-party
+-- item-tooltip addons (TSM, AuctionMaster, Auctionator, ATT, Syndicator, Pawn,
+-- WaylaidCost, etc.) and Shift-compare work identically on unlearned recipes,
+-- while all custom addon text/table hovers stay isolated on F.OwnTooltip().
+function F.ItemTooltip(owner, anchor)
+	if not (owner and GameTooltip and GameTooltip.SetOwner) then
+		return F.OwnTooltip(owner, anchor)
+	end
+	if ownTooltip and ownTooltip ~= GameTooltip and ownTooltip.IsShown and ownTooltip:IsShown() then
+		ownTooltip:Hide()
+	end
+	GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+	return GameTooltip
+end
+
+function F.HideOwnTooltip(owner)
+	local tip = ownTooltip or GameTooltip
+	if not tip then return end
+	if owner == nil or (tip.IsOwned and tip:IsOwned(owner)) then
+		tip:Hide()
+	end
+end
+
+-- Item name in its quality colour (white until the item data is cached).
+function F.QualityColored(id, fallbackName, consumer)
+	local quality = C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
+	if not C_Item.GetItemNameByID(id) and fallbackName then
+		F.RequestItemData(id, consumer or "details")
+		return F.Colored(fallbackName, "9d9d9d")
+	end
+	local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+	return F.Colored(F.ItemName(id), color and color.hex and color.hex:sub(5) or "ffffff")
+end
+
+----------------------------------------------------------------------
+-- Live recipe schematics (reagents & outputs from the active client DB)
+----------------------------------------------------------------------
+
+local liveSchematicsSynced = false
+local liveSchematicDrift = {}
+local liveSchematicStats = { checked = 0, resolved = 0, changed = 0 }
+
+local function SameReagentList(a, b)
+	if a == b then return true end
+	if type(a) ~= "table" or type(b) ~= "table" or #a ~= #b then return false end
+	for i = 1, #a do
+		if a[i] ~= b[i] then return false end
+	end
+	return true
+end
+
+local function SameOutput(a, b)
+	if a == b then return true end
+	if type(a) ~= "table" or type(b) ~= "table" then return false end
+	return a[1] == b[1] and a[2] == b[2]
+end
+
+local function ExtractLiveSchematic(recipeID)
+	if not (C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeSchematic) == "function") then return nil end
+	local ok, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
+	if not ok or type(schematic) ~= "table" then return nil end
+	local reagents
+	local slots = schematic.reagentSlotSchematics
+	if type(slots) == "table" and #slots > 0 then
+		local basicType = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
+		local list = {}
+		for _, slot in ipairs(slots) do
+			if type(slot) == "table" then
+				local isRequired = slot.required ~= false
+				local isBasic = not basicType or slot.reagentType == nil or slot.reagentType == basicType
+				local qty = slot.quantityRequired
+				local first = type(slot.reagents) == "table" and slot.reagents[1]
+				local itemID = first and first.itemID
+				if isRequired and isBasic and type(itemID) == "number" and itemID > 0 and type(qty) == "number" and qty > 0 then
+					list[#list + 1] = itemID
+					list[#list + 1] = qty
+				end
+			end
+		end
+		if #list > 0 then reagents = list end
+	end
+	local output
+	local outID = schematic.outputItemID
+	if type(outID) == "number" and outID > 0 then
+		local qMin = type(schematic.quantityMin) == "number" and schematic.quantityMin > 0 and schematic.quantityMin or 1
+		local qMax = type(schematic.quantityMax) == "number" and schematic.quantityMax > qMin and schematic.quantityMax or qMin
+		local outQty = qMax > qMin and ((qMin + qMax) / 2) or qMin
+		output = { outID, outQty }
+	end
+	return reagents, output
+end
+
+function F.SyncRecipeSchematic(recipeID, data)
+	data = data or (ns.Recipes and ns.Recipes[recipeID])
+	if type(data) ~= "table" then return false, false end
+	local liveReagents, liveOutput = ExtractLiveSchematic(recipeID)
+	if not liveReagents and not liveOutput then return false, false end
+	local changed = false
+	local staticReagents, staticOutput = data[3], data[4]
+	if liveReagents and not SameReagentList(staticReagents, liveReagents) then
+		data[3] = liveReagents
+		changed = true
+	end
+	if liveOutput and not SameOutput(staticOutput, liveOutput) then
+		data[4] = liveOutput
+		changed = true
+	end
+	if changed then
+		local existing = liveSchematicDrift[recipeID]
+		if existing then
+			existing.liveReagents = data[3]
+			existing.liveOutput = data[4]
+		else
+			liveSchematicDrift[recipeID] = {
+				staticReagents = staticReagents,
+				liveReagents = data[3],
+				staticOutput = staticOutput,
+				liveOutput = data[4],
+			}
+		end
+	end
+	return true, changed
+end
+
+function F.SyncLiveSchematics(force)
+	if liveSchematicsSynced and not force then return 0 end
+	if not (ns.Recipes and C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeSchematic) == "function") then return 0 end
+	local checked, resolved, changed = 0, 0, 0
+	for recipeID, data in pairs(ns.Recipes) do
+		checked = checked + 1
+		local ok, didChange = F.SyncRecipeSchematic(recipeID, data)
+		if ok then resolved = resolved + 1 end
+		if didChange then changed = changed + 1 end
+	end
+	liveSchematicStats.checked = checked
+	liveSchematicStats.resolved = resolved
+	liveSchematicStats.changed = 0
+	for _ in pairs(liveSchematicDrift) do liveSchematicStats.changed = liveSchematicStats.changed + 1 end
+	if resolved > 0 then liveSchematicsSynced = true end
+	if changed > 0 and ns.Crafting then
+		if ns.Crafting.InvalidateOutputRecipes then ns.Crafting.InvalidateOutputRecipes() end
+		if ns.Crafting.InvalidateMetrics then ns.Crafting.InvalidateMetrics() end
+	end
+	return changed
+end
+
+function F.LiveSchematicDrift()
+	return liveSchematicDrift, liveSchematicStats
+end

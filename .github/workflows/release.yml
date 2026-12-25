@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'ForeverRecipes-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to re-sync (e.g. ForeverRecipes-2.15.6-zhCN)'
+        type: string
+        default: ''
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref }}
+
+      - name: Setup Node for NewBeeBox
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install NewBeeBox CLI
+        run: npm i -g @newbeebox/newbeebox-creator-center-cli@latest
+
+      - name: Publish to NewBeeBox
+        env:
+          NCC_TOKEN: ${{ secrets.NCC_TOKEN }}
+          NCC_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ncc wow addons versions --id 37349 -o json | grep -q "\"version_name\": \"${NCC_TAG}\""; then
+            echo "NewBeeBox ${NCC_TAG} already exists, skip"
+            exit 0
+          fi
+          # 适配版本走 --game-versions auto：读上游 toc 的 ## Interface: 16001 -> 1.60.1
+          ncc wow addons push --version "${NCC_TAG}" --changelog @CHANGELOG.md --game-versions auto -o json
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "GitHub Release ${RELEASE_TAG} already exists, skip"
+            exit 0
+          fi
+          gh release create "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file CHANGELOG.md

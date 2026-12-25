@@ -1,0 +1,10 @@
+{
+  "game": "wow",
+  "type": "mod",
+  "id": 37349,
+  "name": "ForeverRecipes 汉化版",
+  "version": "ForeverRecipes-2.15.6-zhCN",
+  "game_versions": ["1.60.1"],
+  "changelog_file": "CHANGELOG.md",
+  "ignore": ["CHANGELOG.md", "*.psd", "node_modules/**"]
+}

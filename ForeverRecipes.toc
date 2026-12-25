@@ -1,0 +1,104 @@
+## Interface: 16001
+## Title: |cff33ff99ForeverRecipes|r |cffffd100zlyon汉化版|r
+## Title-enUS: ForeverRecipes
+## Notes: Shows every profession recipe (learned or not) inside the original profession window.
+## Notes-zhCN: 在原有的专业窗口中显示所有已学会和未学会的专业配方。
+## Notes-deDE: Zeigt alle erlernten und nicht erlernten Berufsrezepte im ursprünglichen Berufsfenster an.
+## Notes-ruRU: Показывает изученные и неизученные рецепты в стандартном окне профессий.
+## Notes-frFR: Affiche toutes les recettes apprises et non apprises dans la fenêtre des métiers d’origine.
+## Notes-koKR: 기본 전문 기술 창에 습득한 제작법과 미습득 제작법을 모두 표시합니다.
+## Notes-ptBR: Mostra todas as receitas aprendidas e não aprendidas na janela original de profissões.
+## Notes-esES: Muestra todas las recetas aprendidas y sin aprender en la ventana original de profesiones.
+## Notes-esMX: Muestra todas las recetas aprendidas y sin aprender en la ventana original de profesiones.
+## Notes-zhTW: 在原有的專業技能視窗中顯示所有已學會及未學會的配方。
+## Notes-itIT: Mostra tutte le ricette apprese e non apprese nella finestra originale delle professioni.
+## Author: Ismail
+## Version: 2.15.6-zhCN
+## X-Localization: zhCN
+## IconTexture: Interface\AddOns\ForeverRecipes\Icon.png
+## Category: Professions
+## SavedVariables: ForeverRecipesDB
+## LoadSavedVariablesFirst: 1
+## OptionalDeps: Auctionator, AuctionMaster, TradeSkillMaster, WaypointUI, TomTom, Questie, QuestieDB
+
+# Generated static database tables (do not edit by hand)
+Data\Disenchant.lua
+Data\Npcs.lua
+Data\Recipes.lua
+Data\Sources.lua
+Data\Reputation.lua
+Data\Gathering.lua
+Data\InstanceEntrances.lua
+
+# Addon-owned localization (English base and active overrides)
+Locales\enUS.lua
+Locales\zhCN.lua
+Locales\deDE.lua
+Locales\ruRU.lua
+Locales\frFR.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\esES.lua
+Locales\esMX.lua
+Locales\zhTW.lua
+Locales\itIT.lua
+
+# zlyon 汉化：数据层中文对照表 + 运行时替换（NPC / 区域 / 配方 / 任务 / 掉落容器 / 采集）
+Data\ZoneNamesZh.lua
+Data\NpcNamesZh.lua
+Data\ContainerNamesZh.lua
+Data\QuestNamesZh.lua
+Data\GatheringNamesZh.lua
+Localize.lua
+
+# Core bootstrap & shared state
+Core\Init.lua
+Core\TaintWatch.lua
+
+# Pricing, crafting math, disenchanting & AH scanning
+Pricing\Disenchanting.lua
+Pricing\AuctionScan.lua
+Pricing\Crafting.lua
+Pricing\ItemTooltip.lua
+
+# Recipe acquisition sources, locations, waypoints & Questie
+Sources\WorldEvents.lua
+Sources\Locations.lua
+Sources\Gathering.lua
+Sources\CampingQuests.lua
+Sources\Specializations.lua
+Sources\SourceEntries.lua
+
+# Sorting, recipe filters, search & categories
+Filters\SortMetrics.lua
+Filters\CraftsmansWrits.lua
+Filters\RecipeFilters.lua
+Filters\SourceAndAppearance.lua
+Filters\RecipeSearch.lua
+Filters\CategoryGroups.lua
+
+# Reusable addon-owned UI components (Mouse + Gamepad safe)
+Components\DestinationPicker.lua
+Components\SourceHovers.lua
+Components\EstimateTooltips.lua
+Components\FeatureGuide.lua
+Components\WhatsNewModal.lua
+Components\ScrollList.lua
+Components\GamepadFilterMenu.lua
+
+# Professions window panels, navigation & third-party hooks
+UI\Favorites.lua
+UI\DetailPanel.lua
+UI\GatheringPanel.lua
+UI\DifficultySlider.lua
+UI\SourcePanel.lua
+UI\ReagentNavigation.lua
+UI\Integrations.lua
+UI\WindowExpand.lua
+UI\ProfessionPage.lua
+UI\WorldMapPins.lua
+UI\WorldMapButton.lua
+UI\MinimapPins.lua
+
+# Event bus & /fr slash commands
+Core\Events.lua
