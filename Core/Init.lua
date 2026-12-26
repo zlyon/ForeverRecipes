@@ -25,6 +25,7 @@ ns.state = {
 	appearanceCache = {},
 	appearanceDirty = {},
 	auctionatorHooked = false,
+	pendingSmartNavRefresh = nil,
 }
 
 -- Shared internal cross-module functions and constants (private to addon namespace).
@@ -56,6 +57,47 @@ function F.IsSecretValue(value)
 	if type(issecretvalue) == "function" and issecretvalue(value) then return true end
 	if type(canaccessvalue) == "function" and not canaccessvalue(value) then return true end
 	return false
+end
+
+function F.IsProfessionsSmartNavActive()
+	if not (InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()) then
+		return false
+	end
+	if InCombatLockdown and InCombatLockdown() then return false end
+	local frame = _G.ProfessionsFrame
+	local sn = _G.SmartNavigation
+	if not (frame and frame.IsVisible and frame:IsVisible() and sn) then return false end
+	if type(sn.GetActiveFrame) == "function" and sn:GetActiveFrame() ~= frame then
+		return false
+	end
+	return true
+end
+
+function F.RefreshProfessionsSmartNav(deferIfInactive)
+	if not (InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()) then
+		return false
+	end
+	if InCombatLockdown and InCombatLockdown() then
+		if deferIfInactive ~= false and _G.ProfessionsFrame and _G.ProfessionsFrame.IsVisible
+			and _G.ProfessionsFrame:IsVisible() then
+			S.pendingSmartNavRefresh = true
+		end
+		return false
+	end
+	local frame = _G.ProfessionsFrame
+	local sn = _G.SmartNavigation
+	if not (frame and frame.IsVisible and frame:IsVisible() and sn and type(sn.RefreshButtonGroups) == "function") then
+		return false
+	end
+	-- Never call RefreshButtonGroups while another panel (AH, bags, radial, character)
+	-- is focused or while ProfessionsFrame is hiding (GetPanelInfo would re-add a closed frame).
+	if type(sn.GetActiveFrame) == "function" and sn:GetActiveFrame() ~= frame then
+		if deferIfInactive ~= false then S.pendingSmartNavRefresh = true end
+		return false
+	end
+	S.pendingSmartNavRefresh = nil
+	pcall(sn.RefreshButtonGroups, sn, frame)
+	return true
 end
 
 function FR.DeferProfessionInit(page, info, ...)
@@ -422,6 +464,7 @@ end
 ----------------------------------------------------------------------
 
 local liveSchematicsSynced = false
+local liveSyncGeneration, liveSyncActive = 0, false
 local liveSchematicDrift = {}
 local liveSchematicStats = { checked = 0, resolved = 0, changed = 0 }
 
@@ -510,6 +553,8 @@ end
 function F.SyncLiveSchematics(force)
 	if liveSchematicsSynced and not force then return 0 end
 	if not (ns.Recipes and C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeSchematic) == "function") then return 0 end
+	liveSyncGeneration = liveSyncGeneration + 1
+	liveSyncActive = false
 	local checked, resolved, changed = 0, 0, 0
 	for recipeID, data in pairs(ns.Recipes) do
 		checked = checked + 1
@@ -527,6 +572,82 @@ function F.SyncLiveSchematics(force)
 		if ns.Crafting.InvalidateMetrics then ns.Crafting.InvalidateMetrics() end
 	end
 	return changed
+end
+
+-- Frame-budgeted startup/first-open sync: probes up to 3 recipes first so unavailable
+-- client data returns immediately instead of making 2,200+ wasted API calls on login/open.
+function F.QueueLiveSchematicsSync()
+	if liveSchematicsSynced or liveSyncActive then return end
+	if not (ns.Recipes and C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeSchematic) == "function") then return end
+	local ready = false
+	local probed = 0
+	local firstProbe = S.currentSpell
+	if firstProbe and ns.Recipes[firstProbe] then
+		probed = probed + 1
+		local r, o = ExtractLiveSchematic(firstProbe)
+		if r or o then ready = true end
+	end
+	if not ready then
+		for recipeID in pairs(ns.Recipes) do
+			if recipeID ~= firstProbe then
+				probed = probed + 1
+				local r, o = ExtractLiveSchematic(recipeID)
+				if r or o then ready = true; break end
+				if probed >= 3 then break end
+			end
+		end
+	end
+	if not ready then return end
+	if not (C_Timer and C_Timer.After) then
+		F.SyncLiveSchematics()
+		return
+	end
+	liveSyncGeneration = liveSyncGeneration + 1
+	local gen = liveSyncGeneration
+	liveSyncActive = true
+	local queue = {}
+	local currentLine = S.currentLine
+	if currentLine then
+		for recipeID, data in pairs(ns.Recipes) do
+			if data[1] == currentLine then queue[#queue + 1] = recipeID end
+		end
+	end
+	for recipeID, data in pairs(ns.Recipes) do
+		if not currentLine or data[1] ~= currentLine then queue[#queue + 1] = recipeID end
+	end
+	local idx, total, resolved, changed = 1, #queue, 0, 0
+	local function Step()
+		if gen ~= liveSyncGeneration then return end
+		local started = debugprofilestop and debugprofilestop()
+		local processed = 0
+		while idx <= total and processed < 120 do
+			local recipeID = queue[idx]
+			idx = idx + 1
+			processed = processed + 1
+			local ok, didChange = F.SyncRecipeSchematic(recipeID, ns.Recipes[recipeID])
+			if ok then resolved = resolved + 1 end
+			if didChange then changed = changed + 1 end
+			if started and (processed % 16 == 0) and (debugprofilestop() - started) >= 2 then break end
+		end
+		if idx <= total then
+			C_Timer.After(0, Step)
+			return
+		end
+		liveSyncActive = false
+		liveSchematicStats.checked = total
+		liveSchematicStats.resolved = resolved
+		liveSchematicStats.changed = 0
+		for _ in pairs(liveSchematicDrift) do liveSchematicStats.changed = liveSchematicStats.changed + 1 end
+		if resolved > 0 then liveSchematicsSynced = true end
+		if changed > 0 then
+			if ns.Crafting then
+				if ns.Crafting.InvalidateOutputRecipes then ns.Crafting.InvalidateOutputRecipes() end
+				if ns.Crafting.InvalidateMetrics then ns.Crafting.InvalidateMetrics() end
+			end
+			if F.QueueAuctionPriceRefresh then F.QueueAuctionPriceRefresh() end
+		end
+	end
+	C_Timer.After(0, Step)
 end
 
 function F.LiveSchematicDrift()

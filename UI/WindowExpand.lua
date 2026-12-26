@@ -569,12 +569,11 @@ do
 		end
 		appliedExpanded = expanded
 		applying = false
-		if stateChanged and frame:IsVisible() and IsGamepad()
-			and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" then
-			pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, frame)
-		end
-		if stateChanged and frame:IsVisible() and IsGamepad() and F.WireGamepadDetailNav and frame.CraftingPage then
-			F.WireGamepadDetailNav(frame.CraftingPage)
+		if stateChanged and frame:IsVisible() and IsGamepad() then
+			local refreshed = F.RefreshProfessionsSmartNav and F.RefreshProfessionsSmartNav()
+			if refreshed and F.WireGamepadDetailNav and frame.CraftingPage then
+				F.WireGamepadDetailNav(frame.CraftingPage)
+			end
 		end
 	end
 

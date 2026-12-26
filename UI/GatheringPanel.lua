@@ -20,8 +20,12 @@ local function InCombat()
 end
 
 local function RefreshNavigation()
+	if F.RefreshProfessionsSmartNav then
+		F.RefreshProfessionsSmartNav()
+		return
+	end
 	local nav = _G.SmartNavigation
-	if nav and nav.RefreshButtonGroups and _G.ProfessionsFrame and not InCombat()
+	if nav and nav.RefreshButtonGroups and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() and not InCombat()
 		and InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then
 		pcall(nav.RefreshButtonGroups, nav, _G.ProfessionsFrame)
 	end

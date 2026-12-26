@@ -13,7 +13,7 @@
 ## Notes-zhTW: 在原有的專業技能視窗中顯示所有已學會及未學會的配方。
 ## Notes-itIT: Mostra tutte le ricette apprese e non apprese nella finestra originale delle professioni.
 ## Author: Ismail
-## Version: 2.15.6-zhCN
+## Version: 2.15.7-zhCN
 ## X-Localization: zhCN
 ## IconTexture: Interface\AddOns\ForeverRecipes\Icon.png
 ## Category: Professions

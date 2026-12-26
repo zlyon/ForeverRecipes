@@ -304,11 +304,31 @@ function FR.SetSeasonalFilter(mode)
 	end
 end
 
+local function IsOpposingFactionBoP(spell, data)
+	local faction = UnitFactionGroup and UnitFactionGroup("player")
+	local mine = faction == "Horde" and "H" or (faction == "Alliance" and "A" or nil)
+	if not mine then return false end
+	local recipeFaction = F.RecipeFaction and F.RecipeFaction(spell, data)
+	if not recipeFaction or recipeFaction == mine then return false end
+	local teach = data[5]
+	if not teach then return true end
+	local binding = ns.RecipeItemBinding
+	if not binding then return false end
+	local items = ns.RecipeItems and ns.RecipeItems[spell] or { teach }
+	for _, item in ipairs(items) do
+		if binding[item] ~= "onPickup" then return false end
+	end
+	return true
+end
+
 function F.MatchesSourceFilter(spell, data, filter, isLearned)
-	local variant = data.meta and data.meta.variantFaction
-	if variant and not F.IsLinkedView() then
-		local mine = UnitFactionGroup("player") == "Horde" and "H" or "A"
-		if variant ~= mine then return false end
+	if not F.IsLinkedView() then
+		local variant = data.meta and data.meta.variantFaction
+		if variant then
+			local mine = UnitFactionGroup("player") == "Horde" and "H" or "A"
+			if variant ~= mine then return false end
+		end
+		if not isLearned and IsOpposingFactionBoP(spell, data) then return false end
 	end
 	local eventKey = FR.WorldEvents and FR.WorldEvents.GetRecipeEvent(spell)
 	if eventKey then

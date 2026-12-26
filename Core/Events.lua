@@ -90,7 +90,9 @@ local function RefreshSortedRecipeMetrics(affected)
 	return false
 end
 
+local priceRefreshGeneration = 0
 local function RefreshCraftDetails()
+	priceRefreshGeneration = priceRefreshGeneration + 1
 	ns.Crafting.InvalidateMetrics()
 	local updateProgress = professionProgressChanged
 	professionProgressChanged = nil
@@ -119,9 +121,21 @@ local function RefreshCraftDetails()
 end
 function F.QueueAuctionPriceRefresh()
 	ns.Crafting.InvalidateMetrics()
-	if not refreshQueued then
-		refreshQueued = true
-		C_Timer.After(0.2, function() refreshQueued = false; RefreshCraftDetails() end)
+	priceRefreshGeneration = priceRefreshGeneration + 1
+	local gen = priceRefreshGeneration
+	-- Trailing debounce: while browsing/searching on the AH, Auctionator emits
+	-- PricesProcessed on every result page; wait for bursts to settle before
+	-- recomputing metrics across the open Professions list.
+	local ahOpen = (_G.AuctionHouseFrame and _G.AuctionHouseFrame.IsShown and _G.AuctionHouseFrame:IsShown())
+		or (_G.AuctionFrame and _G.AuctionFrame.IsShown and _G.AuctionFrame:IsShown())
+	local delay = ahOpen and 0.5 or 0.2
+	if C_Timer and C_Timer.After then
+		C_Timer.After(delay, function()
+			if gen ~= priceRefreshGeneration then return end
+			RefreshCraftDetails()
+		end)
+	else
+		RefreshCraftDetails()
 	end
 end
 if ns.AuctionScan then ns.AuctionScan.OnPricesChanged = F.QueueAuctionPriceRefresh end
@@ -184,6 +198,10 @@ f:SetScript("OnEvent", function(_, event, name, success)
 		FR.GamepadFilterMenu:RefreshSortAvailability()
 		if FR.WindowExpand then FR.WindowExpand.Flush() end
 		if FR.WorldMapPins then FR.WorldMapPins.FlushToggleRefresh() end
+		if S.pendingSmartNavRefresh and F.RefreshProfessionsSmartNav and F.RefreshProfessionsSmartNav(false) then
+			if F.WireGamepadDetailNav and FR.page and FR.page:IsVisible() then F.WireGamepadDetailNav(FR.page) end
+			if FR.ScrollList and FR.ScrollList.SyncGamepadScrollBar then FR.ScrollList.SyncGamepadScrollBar() end
+		end
 		QueueItemRefresh()
 		return
 	end
@@ -213,7 +231,8 @@ f:SetScript("OnEvent", function(_, event, name, success)
 		return
 	end
 	if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "TRADE_SKILL_SHOW" then
-		if F.SyncLiveSchematics then F.SyncLiveSchematics() end
+		if F.QueueLiveSchematicsSync then F.QueueLiveSchematicsSync()
+		elseif F.SyncLiveSchematics then F.SyncLiveSchematics() end
 	end
 	if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
 		if FR.WorldMapButton then FR.WorldMapButton.Hook() end

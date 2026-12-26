@@ -471,7 +471,9 @@ FR.GamepadFilterMenu = {}
 		end
 		if InputPromptLegends and InputPromptLegends.CreateInputLegend and GAMEPAD_FACE_BOTTOM and GAMEPAD_FACE_RIGHT then
 			if not footer then
-				footer = InputPromptLegends.CreateInputLegend(UIParent, "frGamepadFilterFooter")
+				-- Parent to our own addon panel instead of UIParent so SetParentKey never
+				-- writes a tainted key onto UIParent.
+				footer = InputPromptLegends.CreateInputLegend(mainPanel, "frGamepadFilterFooter")
 				footer:SetFrameStrata("FULLSCREEN_DIALOG")
 				footer:SetFrameLevel(240)
 				footer.selectPrompt = footer:GetOrCreatePromptFrameUsingTemplateAndInputs("StandardOneIcon", { GAMEPAD_FACE_BOTTOM })
@@ -1750,7 +1752,8 @@ FR.GamepadFilterMenu = {}
 		activePanel = nil
 		Guide.SetMenuTargets()
 		if wasShown and IsGamepad() and not (InCombatLockdown and InCombatLockdown())
-			and _G.SmartNavigation and type(_G.SmartNavigation.ShowCursor) == "function" then
+			and _G.SmartNavigation and type(_G.SmartNavigation.ShowCursor) == "function"
+			and (not F.IsProfessionsSmartNavActive or F.IsProfessionsSmartNavActive()) then
 			pcall(_G.SmartNavigation.ShowCursor, _G.SmartNavigation, false)
 		end
 	end

@@ -505,11 +505,14 @@ do
 			self.back.frNativeTarget = nativeBtn and target or nil
 			BindSecureButton(self.back, nativeBtn)
 		end
-		if wasShown ~= self.back:IsShown()
-			and InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
-			and not inCombat
-			and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-			pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+		if wasShown ~= self.back:IsShown() and not inCombat then
+			if F.RefreshProfessionsSmartNav then
+				F.RefreshProfessionsSmartNav()
+			elseif InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
+				and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+				and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+			end
 		end
 	end
 	function navigation:Clear()
@@ -1066,9 +1069,13 @@ do
 			enchantGamepadHit = hit
 		end
 		enchantGamepadHit:SetShown(slot.Button:IsShown())
-		if created and not inCombat and _G.SmartNavigation
-			and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-			pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+		if created and not inCombat then
+			if F.RefreshProfessionsSmartNav then
+				F.RefreshProfessionsSmartNav()
+			elseif _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+				and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+			end
 		end
 	end
 	function navigation:BindNative(page)
@@ -1193,9 +1200,13 @@ do
 				end
 			end)
 		end
-		if isGamepad and not inCombat and needsNavRefresh
-			and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-			pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+		if isGamepad and not inCombat and needsNavRefresh then
+			if F.RefreshProfessionsSmartNav then
+				F.RefreshProfessionsSmartNav()
+			elseif _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+				and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+			end
 		end
 	end
 end

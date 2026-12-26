@@ -199,7 +199,6 @@ function F.AppendUnlearned(page, provider)
 		if alwaysShowLearned then return true end
 		if not linkedView then
 			if data then
-				if not F.MatchesSourceFilter(spell, data, sourceFilter) then return false end
 				if not F.MatchesSourceFilter(spell, data, sourceFilter, true) then return false end
 			elseif sourceFilter ~= nil and sourceFilter.unknown ~= true then
 				return false

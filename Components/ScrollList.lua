@@ -32,7 +32,7 @@ FR.ScrollList = {}
 	local collapsed = {}
 	local searchCollapsed, searchItems = {}, {}
 	local searchRefreshRequest, searchItemsChanged
-	local scrollFrame, scrollChild, scrollBar, recipeRows, headerRows, activePage
+	local scrollFrame, scrollChild, scrollBar, scrollHint, recipeRows, headerRows, activePage
 	local selectedRecipeID, selectedInFavorites, syncGeneration, buildGeneration = nil, false, 0, 0
 	local pendingScrollToRecipe = nil
 	local userSelected = nil
@@ -45,6 +45,30 @@ FR.ScrollList = {}
 
 	local function IsGamepad()
 		return InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
+	end
+
+	local function InCombat()
+		return InCombatLockdown and InCombatLockdown()
+	end
+
+	-- Create pooled frames on UIParent first in Gamepad UI, then SetParent into ProfessionsFrame.
+	-- Blizzard's SmartNavigation hooks CreateFrame and runs a full RefreshButtonGroups tree walk
+	-- whenever parent belongs to an active panel, turning 500+ row creations into O(N^2) lag.
+	-- GetParentPanelInfo(UIParent) returns nil in O(1), and FinishLayout syncs SmartNav once.
+	local function CreateDetachedFrame(kind, targetParent, template)
+		local useUIParent = IsGamepad() and _G.UIParent and targetParent ~= _G.UIParent and not InCombat()
+		local initialParent = useUIParent and _G.UIParent or targetParent
+		local ok, created
+		if template then
+			ok, created = pcall(CreateFrame, kind, nil, initialParent, template)
+		else
+			ok, created = pcall(CreateFrame, kind, nil, initialParent)
+		end
+		if not (ok and created) then return nil end
+		if useUIParent and targetParent and created.SetParent then
+			created:SetParent(targetParent)
+		end
+		return created
 	end
 
 	local function IsInsideCraftingPage(button, page)
@@ -141,7 +165,7 @@ FR.ScrollList = {}
 		for i = 1, count do
 			local holder = list[i]
 			if not holder then
-				holder = CreateFrame("Frame", nil, btn)
+				holder = CreateDetachedFrame("Frame", btn) or CreateFrame("Frame", nil, btn)
 				holder:SetSize(14, 14)
 				holder:SetPoint("LEFT", btn, "LEFT", 4 + (i - 1) * 16, 0)
 				local tex = holder:CreateTexture(nil, "OVERLAY")
@@ -401,24 +425,33 @@ FR.ScrollList = {}
 		return 0
 	end
 
-	local function PaintRowLabel(btn, st, entry)
+	local function PaintRowLabel(btn, st, entry, countsOnly)
 		local info = entry and entry.info
 		local gathering = entry and entry.kind == "gathering"
 		local hideHover = gathering and not IsGamepad() or false
-		if st.hideHover ~= hideHover then
-			st.hoverTex:SetAlpha(hideHover and 0 or st.hoverAlpha)
-			st.hideHover = hideHover
-		end
 		local name = info and info.name
 		if gathering and entry.itemID then
 			name = ns.Gathering.ItemName(entry.itemID, name)
 		end
-		st.label:SetText(name or "")
+		name = name or ""
 		local count = GetCraftableCount(entry)
+		local learned = entry and entry.learned == true or false
+		if countsOnly and st.lastLabelName == name and st.lastCraftCount == count
+			and st.lastCountLearned == learned and st.hideHover == hideHover then
+			return
+		end
+		st.lastLabelName = name
+		st.lastCraftCount = count
+		st.lastCountLearned = learned
+		if st.hideHover ~= hideHover then
+			st.hoverTex:SetAlpha(hideHover and 0 or st.hoverAlpha)
+			st.hideHover = hideHover
+		end
+		st.label:SetText(name)
 		if st.count then
 			if count > 0 then
 				st.count:SetText(" [" .. count .. "]")
-				if entry.learned then
+				if learned then
 					st.count:SetTextColor(1, 1, 1)
 				else
 					st.count:SetTextColor(0.55, 0.55, 0.55)
@@ -438,7 +471,7 @@ FR.ScrollList = {}
 			local btn = recipeRows[i]
 			local st = btn and rowState[btn]
 			if st and st.entry and st.label then
-				PaintRowLabel(btn, st, st.entry)
+				PaintRowLabel(btn, st, st.entry, true)
 			end
 		end
 	end
@@ -528,14 +561,25 @@ FR.ScrollList = {}
 		local maxScroll = scrollFrame:GetVerticalScrollRange() or 0
 		local totalH = viewH + maxScroll
 		local cur = scrollFrame:GetVerticalScroll() or 0
+		local gamepad = IsGamepad()
 		syncingBar = true
+		scrollBar.fixedThumbExtent = gamepad and 23 or nil
 		if maxScroll <= 0.5 then
 			if scrollBar.SetVisibleExtentPercentage then pcall(scrollBar.SetVisibleExtentPercentage, scrollBar, 1) end
 			if scrollBar.SetScrollPercentage then pcall(scrollBar.SetScrollPercentage, scrollBar, 0) end
 			if scrollBar.SetHideIfUnscrollable then pcall(scrollBar.SetHideIfUnscrollable, scrollBar, true) end
 			scrollBar:Hide()
+			if scrollHint then scrollHint:Hide() end
 		else
 			scrollBar:Show()
+			if scrollHint then scrollHint:SetShown(gamepad and true or false) end
+			local thumb = (scrollBar.GetThumb and scrollBar:GetThumb()) or (scrollBar.Track and scrollBar.Track.Thumb)
+			if thumb then
+				local alpha = gamepad and 0 or 1
+				if thumb.Begin and thumb.Begin.SetAlpha then thumb.Begin:SetAlpha(alpha) end
+				if thumb.Middle and thumb.Middle.SetAlpha then thumb.Middle:SetAlpha(alpha) end
+				if thumb.End and thumb.End.SetAlpha then thumb.End:SetAlpha(alpha) end
+			end
 			local extent = math.max(0.05, math.min(1, viewH / math.max(1, totalH)))
 			local pct = math.max(0, math.min(1, cur / maxScroll))
 			if scrollBar.SetVisibleExtentPercentage then pcall(scrollBar.SetVisibleExtentPercentage, scrollBar, extent) end
@@ -544,30 +588,33 @@ FR.ScrollList = {}
 		syncingBar = false
 	end
 
-	local proxiedNativeButtons = {}
+	local proxyState = {}
+
+	local function ClearProxyForButton(nb, clearAnchor, clearJumps)
+		if not nb then return end
+		clearAnchor = clearAnchor or _G.SmartNavigation_SetCustomCursorAnchorPointForFrame
+		clearJumps = clearJumps or _G.SmartNavigation_ClearJumpNavigationOverrides
+		if type(clearAnchor) == "function" then pcall(clearAnchor, nb, nil) end
+		if type(clearJumps) == "function" then pcall(clearJumps, nb) end
+		proxyState[nb] = nil
+	end
 
 	local function ClearNativeProxies()
-		if InCombatLockdown and InCombatLockdown() then return end
+		if InCombat() then return end
 		local clearAnchor = _G.SmartNavigation_SetCustomCursorAnchorPointForFrame
 		local clearJumps = _G.SmartNavigation_ClearJumpNavigationOverrides
-		for i = 1, #proxiedNativeButtons do
-			local nb = proxiedNativeButtons[i]
-			if nb then
-				if type(clearAnchor) == "function" then pcall(clearAnchor, nb, nil) end
-				if type(clearJumps) == "function" then pcall(clearJumps, nb) end
-			end
+		for nb in pairs(proxyState) do
+			ClearProxyForButton(nb, clearAnchor, clearJumps)
 		end
-		for i = #proxiedNativeButtons, 1, -1 do proxiedNativeButtons[i] = nil end
 	end
 
 	local function WireNativeRowProxies()
-		if not IsGamepad() or (InCombatLockdown and InCombatLockdown()) then return end
+		if not IsGamepad() or InCombat() then return end
 		local DIR = _G.SMART_NAV_INPUT_DIRECTION
 		local setAnchor = _G.SmartNavigation_SetCustomCursorAnchorPointForFrame
 		local addJump = _G.SmartNavigation_AddJumpNavigationOverride
 		local clearDir = _G.SmartNavigation_ClearJumpNavigationOverridesInDirection
 		if not (DIR and type(setAnchor) == "function" and type(addJump) == "function" and type(CreateAnchor) == "function") then return end
-		ClearNativeProxies()
 		local sn = _G.SmartNavigation
 		local ox = (sn and sn.cursorOffsetX) or 0
 		local oy = (sn and sn.cursorOffsetY) or 0
@@ -593,42 +640,72 @@ FR.ScrollList = {}
 		table.sort(ordered, function(a, b)
 			return (rowState[a].y or 0) < (rowState[b].y or 0)
 		end)
-		local seenNative = {}
+		-- Resolve one winning row per native button (preferring the active Favorites/Category copy)
+		-- and diff against proxyState so unchanged refreshes perform zero SetSecureValue calls.
+		local chosenIndex = {}
 		for idx = 1, #ordered do
+			local s = rowState[ordered[idx]]
+			local nb = s and s.nativeBtn
+			if nb and (not chosenIndex[nb] or (s.entry and s.entry.recipeID == selectedRecipeID
+				and (s.entry.isFavoriteSection == true) == selectedInFavorites)) then
+				chosenIndex[nb] = idx
+			end
+		end
+		local clearAnchor = _G.SmartNavigation_SetCustomCursorAnchorPointForFrame
+		local clearJumps = _G.SmartNavigation_ClearJumpNavigationOverrides
+		for nb in pairs(proxyState) do
+			if not chosenIndex[nb] then
+				ClearProxyForButton(nb, clearAnchor, clearJumps)
+			end
+		end
+		for nb, idx in pairs(chosenIndex) do
 			local b = ordered[idx]
 			local s = rowState[b]
-			local nb = s and s.nativeBtn
-			if nb and (not seenNative[nb] or (s.entry and s.entry.recipeID == selectedRecipeID and (s.entry.isFavoriteSection == true) == selectedInFavorites)) then
-				if not seenNative[nb] then
-					seenNative[nb] = true
-					proxiedNativeButtons[#proxiedNativeButtons + 1] = nb
-				end
+			local prevRow, nextRow = ordered[idx - 1], ordered[idx + 1]
+			local rightTarget = s and s.jumpTarget or nil
+			local prev = proxyState[nb]
+			if not prev or prev.row ~= b or prev.ox ~= ox or prev.oy ~= oy then
 				pcall(setAnchor, nb, CreateAnchor("RIGHT", b, "LEFT", ox, oy))
-				local prevRow, nextRow = ordered[idx - 1], ordered[idx + 1]
+			end
+			if not prev or prev.up ~= prevRow then
 				if prevRow then pcall(addJump, nb, DIR.UP, prevRow)
 				elseif type(clearDir) == "function" then pcall(clearDir, nb, DIR.UP) end
+			end
+			if not prev or prev.down ~= nextRow then
 				if nextRow then pcall(addJump, nb, DIR.DOWN, nextRow)
 				elseif type(clearDir) == "function" then pcall(clearDir, nb, DIR.DOWN) end
-				local rightTarget = s.jumpTarget
+			end
+			if not prev or prev.right ~= rightTarget then
 				if rightTarget then pcall(addJump, nb, DIR.RIGHT, rightTarget)
 				elseif type(clearDir) == "function" then pcall(clearDir, nb, DIR.RIGHT) end
+			end
+			if prev then
+				prev.row, prev.ox, prev.oy = b, ox, oy
+				prev.up, prev.down, prev.right = prevRow, nextRow, rightTarget
+			else
+				proxyState[nb] = { row = b, ox = ox, oy = oy, up = prevRow, down = nextRow, right = rightTarget }
 			end
 		end
 	end
 
 	local function RestoreGamepadScrollBar()
 		if not scrollFrame or not activePage or not activePage:IsVisible() then return end
-		if not IsGamepad() or (InCombatLockdown and InCombatLockdown()) then return end
+		if F.IsProfessionsSmartNavActive then
+			if not F.IsProfessionsSmartNavActive() then return end
+		elseif not IsGamepad() or (InCombatLockdown and InCombatLockdown()) then
+			return
+		end
 		local frame = _G.ProfessionsFrame
 		local sn = _G.SmartNavigation
 		if not (frame and sn) then return end
 		if type(sn.SetScrollFrameForFrame) == "function" then
 			pcall(sn.SetScrollFrameForFrame, sn, frame, scrollFrame)
 		end
-		if scrollBar and scrollBar:IsShown() and scrollBar.Track and scrollBar.Track.Thumb and _G.GamepadScrollBarHint then
-			pcall(_G.GamepadScrollBarHint.SetOwner, _G.GamepadScrollBarHint, scrollBar.Track.Thumb, "CENTER")
-			pcall(_G.GamepadScrollBarHint.Show, _G.GamepadScrollBarHint)
-		end
+	end
+
+	function SL.SyncGamepadScrollBar()
+		UpdateScrollBar()
+		RestoreGamepadScrollBar()
 	end
 
 	local function SyncSmartNav()
@@ -645,7 +722,9 @@ FR.ScrollList = {}
 			pcall(SmartNavigation_MarkFrameIgnored, bar)
 		end
 		if not IsGamepad() or not _G.SmartNavigation or not frame then return end
-		if type(_G.SmartNavigation.RefreshButtonGroups) == "function" then
+		if F.RefreshProfessionsSmartNav then
+			if not F.RefreshProfessionsSmartNav() then return end
+		elseif type(_G.SmartNavigation.RefreshButtonGroups) == "function" then
 			pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, frame)
 		end
 		RestoreGamepadScrollBar()
@@ -675,10 +754,6 @@ FR.ScrollList = {}
 		end
 	end
 
-	local function InCombat()
-		return InCombatLockdown and InCombatLockdown()
-	end
-
 	local function SaveNativeBoxGeometry(box)
 		if boxOrigPoints or not box then return end
 		boxOrigScale = box.GetScale and box:GetScale() or 1
@@ -703,6 +778,10 @@ FR.ScrollList = {}
 		SaveNativeBoxGeometry(box)
 		box:SetAlpha(0)
 		box:EnableMouse(false)
+		if type(SmartNavigation_MarkFrameIgnored) == "function" then
+			pcall(SmartNavigation_MarkFrameIgnored, box)
+			if list.ScrollBar then pcall(SmartNavigation_MarkFrameIgnored, list.ScrollBar) end
+		end
 		if box.SetScale and box.ClearAllPoints and box.SetSize and list.GetWidth then
 			if not boxPrepared then
 				box:SetScale(NATIVE_BOX_SCALE)
@@ -720,6 +799,10 @@ FR.ScrollList = {}
 		if not box then return end
 		if not InCombat() and boxPrepared then
 			boxPrepared = nil
+			if type(SmartNavigation_ClearIgnoreStatus) == "function" then
+				pcall(SmartNavigation_ClearIgnoreStatus, box)
+				if list.ScrollBar then pcall(SmartNavigation_ClearIgnoreStatus, list.ScrollBar) end
+			end
 			if box.SetScale then box:SetScale(boxOrigScale or 1) end
 			if box.ClearAllPoints then
 				box:ClearAllPoints()
@@ -743,18 +826,34 @@ FR.ScrollList = {}
 	end
 
 	local function RefreshNativeButtons(page)
-		ClearNativeButtons()
+		for k in pairs(nativeButtons) do nativeButtons[k] = nil end
 		local box = page and page.RecipeList and page.RecipeList.ScrollBox
-		if not (box and box.GetFrames) then return end
-		local ok, list = pcall(box.GetFrames, box)
-		if not (ok and type(list) == "table") then return end
-		for _, frame in pairs(list) do
-			local node = frame and frame.GetElementData and frame:GetElementData()
-			local data = node and node.GetData and node:GetData()
-			local info = data and data.recipeInfo
-			if info and info.recipeID and info.learned then
-				if not nativeButtons[info.recipeID] or not info.favoritesInstance then
-					nativeButtons[info.recipeID] = frame
+		local activeFrames
+		if box and box.GetFrames then
+			local ok, list = pcall(box.GetFrames, box)
+			if ok and type(list) == "table" then
+				activeFrames = {}
+				for _, frame in pairs(list) do
+					local node = frame and frame.GetElementData and frame:GetElementData()
+					local data = node and node.GetData and node:GetData()
+					local info = data and data.recipeInfo
+					if info and info.recipeID and info.learned then
+						if not nativeButtons[info.recipeID] or not info.favoritesInstance then
+							nativeButtons[info.recipeID] = frame
+						end
+					end
+				end
+				for _, frame in pairs(nativeButtons) do
+					activeFrames[frame] = true
+				end
+			end
+		end
+		if next(proxyState) ~= nil and not InCombat() then
+			local clearAnchor = _G.SmartNavigation_SetCustomCursorAnchorPointForFrame
+			local clearJumps = _G.SmartNavigation_ClearJumpNavigationOverrides
+			for nb in pairs(proxyState) do
+				if not (activeFrames and activeFrames[nb]) then
+					ClearProxyForButton(nb, clearAnchor, clearJumps)
 				end
 			end
 		end
@@ -1094,17 +1193,15 @@ FR.ScrollList = {}
 		headerRows = headerRows or {}
 		local btn = headerRows[index]
 		if btn then return btn, false end
-		local ok, created = pcall(CreateFrame, "Button", nil, scrollChild, "ProfessionsRecipeListCategoryTemplate")
-		if not (ok and created) then
-			ok, created = pcall(CreateFrame, "Button", nil, scrollChild, "ListHeaderVisualTemplate")
-		end
-		if ok and created then
+		local created = CreateDetachedFrame("Button", scrollChild, "ProfessionsRecipeListCategoryTemplate")
+			or CreateDetachedFrame("Button", scrollChild, "ListHeaderVisualTemplate")
+		if created then
 			btn = created
 			if btn.RankBar then btn.RankBar:Hide() end
 			btn:SetScript("OnEnter", _G.ListHeaderMixin and _G.ListHeaderMixin.OnEnter or nil)
 			btn:SetScript("OnLeave", _G.ListHeaderMixin and _G.ListHeaderMixin.OnLeave or nil)
 		else
-			btn = CreateFrame("Button", nil, scrollChild)
+			btn = CreateDetachedFrame("Button", scrollChild) or CreateFrame("Button", nil, scrollChild)
 			local bg = btn:CreateTexture(nil, "BACKGROUND")
 			bg:SetAllPoints(btn)
 			bg:SetColorTexture(0.16, 0.14, 0.10, 0.6)
@@ -1232,11 +1329,11 @@ FR.ScrollList = {}
 		-- Use SecureActionButtonTemplate (no buttonContext, secure OnClick = SecureActionButton_OnClick)
 		-- so learned recipe rows delegate LeftButton directly to Blizzard's materialized native row
 		-- via type1="click" + clickbutton1 without ever calling page:SelectRecipe from addon Lua.
-		local ok, created = pcall(CreateFrame, "Button", nil, scrollChild, "SecureActionButtonTemplate")
-		if ok and created then
+		local created = CreateDetachedFrame("Button", scrollChild, "SecureActionButtonTemplate")
+		if created then
 			btn = created
 		else
-			btn = CreateFrame("Button", nil, scrollChild)
+			btn = CreateDetachedFrame("Button", scrollChild) or CreateFrame("Button", nil, scrollChild)
 		end
 		btn:SetHeight(ROW_HEIGHT)
 		btn:EnableMouse(true)
@@ -1367,6 +1464,16 @@ FR.ScrollList = {}
 			scrollBar:ClearAllPoints()
 			scrollBar:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", 4, 0)
 			scrollBar:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 4, 0)
+			-- Render the (R) thumb hint with an addon-owned texture instead of taking
+			-- Blizzard's shared GamepadScrollBarHint singleton from active panels (AH/bags).
+			local thumb = (scrollBar.GetThumb and scrollBar:GetThumb()) or (scrollBar.Track and scrollBar.Track.Thumb)
+			if thumb and thumb.CreateTexture then
+				scrollHint = thumb:CreateTexture(nil, "OVERLAY")
+				scrollHint:SetPoint("CENTER", thumb, "CENTER", 0, 0)
+				scrollHint:SetSize(48, 48)
+				if scrollHint.SetAtlas then scrollHint:SetAtlas("gamepad-xbox1-stick-updown-flat-normal") end
+				scrollHint:Hide()
+			end
 			if scrollBar.RegisterCallback then
 				pcall(scrollBar.RegisterCallback, scrollBar, "OnScroll", function(_, pct)
 					if syncingBar or not scrollFrame or InCombat() then return end
@@ -1539,7 +1646,6 @@ FR.ScrollList = {}
 			elseif onlyMakeable and GetCraftableCount({ info = info, learned = true }) <= 0 then return end
 			if not alwaysShowLearned and not linkedView then
 				if data then
-					if not F.MatchesSourceFilter(spell, data, sourceFilter) then return end
 					if not F.MatchesSourceFilter(spell, data, sourceFilter, true) then return end
 				elseif sourceFilter ~= nil and sourceFilter.unknown ~= true then return end
 			end
@@ -1655,8 +1761,6 @@ FR.ScrollList = {}
 			end
 		end
 
-		if #favorites > 1 then table.sort(favorites, CompareBySkillDesc) end
-		EmitSection(-1, PROFESSIONS_CATEGORY_FAVORITE or L["Favorites"], favorites)
 		local function EmitGathering()
 			if ns.Gathering and FR.GatheringPanel and (not FR.GatheringPanel.IsEnabled or FR.GatheringPanel.IsEnabled()) and not linkedView then
 				local matchName = searching and F.RecipeNameMatcher(query) or nil
@@ -1670,27 +1774,21 @@ FR.ScrollList = {}
 			local maxSkill = FR.lastInfo and (FR.lastInfo.maxSkillLevel or FR.lastInfo.skillMax or FR.lastInfo.skillCap)
 			local needAH, needDE, needVendor = F.SortRecoveryRoutes(sortMode)
 			local chanceSort, profitSort = sortMode == "chance", F.IsProfitSortMode(sortMode)
-			local flat = {}
-			for _, catID in ipairs(catOrder) do
-				for _, item in ipairs(catGroups[catID] or {}) do
-					local data = ns.Recipes[item.recipeID]
-					local metric = data and ns.Crafting.Metrics(item.recipeID, data, playerSkill, F.RequiredSkill(item.recipeID),
-							maxSkill, linkedView, needAH, needDE, needVendor)
-					if metric then S.sortMetrics[item.recipeID] = metric end
-					if F.MatchesSortEligibility(sortMode, metric) then
-						item.sortChance = F.SortChanceKey(sortMode, metric)
-						if chanceSort then
-							item.sortValue = metric and metric.costComplete and metric.cost or nil
-						elseif profitSort then
-							item.sortValue = metric[sortMode] and -metric[sortMode]
-						else
-							item.sortValue = FR.SortMetricValue(sortMode, metric)
-						end
-						flat[#flat + 1] = item
-					end
+			local function AssignSortKeys(item, metric)
+				item.sortEligible = true
+				item.sortChance = F.SortChanceKey(sortMode, metric)
+				if chanceSort then
+					item.sortValue = metric and metric.costComplete and metric.cost or nil
+				elseif profitSort then
+					item.sortValue = metric and metric[sortMode] and -metric[sortMode] or nil
+				else
+					item.sortValue = FR.SortMetricValue(sortMode, metric)
 				end
 			end
-			table.sort(flat, function(a, b)
+			local function CompareSortItems(a, b)
+				if (a.sortEligible == true) ~= (b.sortEligible == true) then
+					return a.sortEligible == true
+				end
 				local lr, rr = a.info, b.info
 				local result
 				if chanceSort then
@@ -1706,7 +1804,33 @@ FR.ScrollList = {}
 				local names = strcmputf8i(lr.name or "", rr.name or "")
 				if names ~= 0 then return names < 0 end
 				return lr.recipeID < rr.recipeID
-			end)
+			end
+			local flat = {}
+			for _, catID in ipairs(catOrder) do
+				for _, item in ipairs(catGroups[catID] or {}) do
+					local data = ns.Recipes[item.recipeID]
+					local metric = data and ns.Crafting.Metrics(item.recipeID, data, playerSkill, F.RequiredSkill(item.recipeID),
+							maxSkill, linkedView, needAH, needDE, needVendor)
+					S.sortMetrics[item.recipeID] = metric
+					if F.MatchesSortEligibility(sortMode, metric) then
+						AssignSortKeys(item, metric)
+						flat[#flat + 1] = item
+					end
+				end
+			end
+			for _, fav in ipairs(favorites) do
+				local metric = S.sortMetrics[fav.recipeID]
+				if F.MatchesSortEligibility(sortMode, metric) then
+					AssignSortKeys(fav, metric)
+				else
+					fav.sortEligible = false
+					fav.sortChance = nil
+					fav.sortValue = nil
+				end
+			end
+			if #favorites > 1 then table.sort(favorites, CompareSortItems) end
+			EmitSection(-1, PROFESSIONS_CATEGORY_FAVORITE or L["Favorites"], favorites)
+			table.sort(flat, CompareSortItems)
 			if #flat > 0 then
 				local headerName = sortMode
 				for _, choice in ipairs(F.SORT_CHOICES or {}) do
@@ -1717,6 +1841,9 @@ FR.ScrollList = {}
 			EmitGathering()
 			return entries, table.concat(keyParts, ","), query
 		end
+
+		if #favorites > 1 then table.sort(favorites, CompareBySkillDesc) end
+		EmitSection(-1, PROFESSIONS_CATEGORY_FAVORITE or L["Favorites"], favorites)
 
 		table.sort(catOrder, function(a, b)
 			local oa, ob = catUIOrder[a] or 9999, catUIOrder[b] or 9999
@@ -2004,9 +2131,9 @@ FR.ScrollList = {}
 					st.label:SetTextColor(0.55, 0.55, 0.55)
 				end
 				PaintRowLabel(btn, st, entry)
-				local direction = _G.SMART_NAV_INPUT_DIRECTION and _G.SMART_NAV_INPUT_DIRECTION.RIGHT
+				local direction = IsGamepad() and _G.SMART_NAV_INPUT_DIRECTION and _G.SMART_NAV_INPUT_DIRECTION.RIGHT
 				if direction and type(SmartNavigation_AddJumpNavigationOverride) == "function"
-					and not (InCombatLockdown and InCombatLockdown()) then
+					and not InCombat() then
 					local target
 					if entry.kind == "gathering" then target = FR.GatheringPanel.LocationsButton(page, entry)
 					else target = FR.GetGamepadOutputButton(page) or (page.SchematicForm and page.SchematicForm.OutputIcon) end

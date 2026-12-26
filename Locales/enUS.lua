@@ -701,6 +701,11 @@ local base = {
 	["MAPS_VENDORS_ANNOUNCEMENT"] = "Toggle Azeroth, Continent, and Zone map pins independently under Filter > Options > Maps & vendors, or from the World Map icon (Left-click: Zone, Right-click: Minimap, Shift + Left-click: Continent, Shift + Right-click: Azeroth).",
 
 	-- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+	["UPDATE_2_15_7_TITLE"] = "Gamepad fixes, Favorites sorting, and faction filtering",
+	["UPDATE_2_15_7_HIGHLIGHT_1"] = "Automatically hide unobtainable opposing-faction bind-on-pickup recipes from Missing for both Alliance and Horde characters, while keeping tradeable cross-faction recipes visible.",
+	["UPDATE_2_15_7_HIGHLIGHT_2"] = "Database update: removed an incorrect vendor listing from a Leatherworking pattern.",
+	["UPDATE_2_15_7_HIGHLIGHT_3"] = "The Favorites section now follows the active sort order (AH profit, Craft cost, Skill-up chance, and more), keeping favorites without an estimate at the bottom of Favorites.",
+	["UPDATE_2_15_7_HIGHLIGHT_4"] = "Fixed Gamepad UI blocked-action and taint errors when exiting the Auction House with Professions open or switching between Professions, bags, and other windows.",
 	["UPDATE_2_15_6_TITLE"] = "Source locked defaults, Hyjal progression, and database update",
 	["UPDATE_2_15_6_HIGHLIGHT_1"] = "Filter > Source > Source locked is now unchecked by default so unavailable raid and closed-phase vendor recipes stay hidden from Missing unless enabled.",
 	["UPDATE_2_15_6_HIGHLIGHT_2"] = "Database update: refreshed Barrow Deeps and Hyjal Summit drops, moved unavailable vendors and recipes to Source locked, fixed Light's Hope Chapel coordinates, and updated quest and creature drops.",
@@ -713,10 +718,6 @@ local base = {
 	["UPDATE_2_15_3_TITLE"] = "Database update",
 	["UPDATE_2_15_3_HIGHLIGHT_1"] = "Refreshed creature and container drop rates, added missing NPC locations, quest starters and reputation factions, and removed duplicate vendors.",
 	["UPDATE_2_15_3_HIGHLIGHT_2"] = "Cleared unconfirmed limited-stock warnings on confirmed unlimited vendors and corrected trainer skill requirements and item bindings.",
-	["UPDATE_2_15_2_TITLE"] = "Reagent navigation and search fixes",
-	["UPDATE_2_15_2_HIGHLIGHT_1"] = "Clicking a craftable reagent now opens its recipe with crafting controls and Back even when Search or filters hide it from the list.",
-	["UPDATE_2_15_2_HIGHLIGHT_2"] = "Fixed delayed reagent hover hints after viewing unlearned recipes and reduced list flicker while searching and filtering.",
-	["UPDATE_2_15_2_HIGHLIGHT_3"] = "Fixed rare cases where unlearned recipes stopped appearing greyed out or were hidden while Missing was checked, and cleaned up filter reset states.",
 }
 
 ns.L = setmetatable({}, {

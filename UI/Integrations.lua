@@ -309,6 +309,20 @@ local function GetUnlearnedQuantityDialog(panel, baseLevel)
 end
 
 local ahWatchFrame
+local ahWatchQueued = false
+local function RefreshUnlearnedAuctionatorOnAHChange()
+	if not (S.panel and S.panel:IsShown() and S.currentSpell and ns.Recipes[S.currentSpell]) then return end
+	local prev = S.panel.auctionatorSearch and S.panel.auctionatorSearch:IsShown() or false
+	F.UpdateUnlearnedAuctionatorSearch(S.panel, S.currentSpell, ns.Recipes[S.currentSpell])
+	local now = S.panel.auctionatorSearch and S.panel.auctionatorSearch:IsShown() or false
+	if prev ~= now and InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function"
+		and InputUtil.IsGamepadUIEnabled() and not (InCombatLockdown and InCombatLockdown()) then
+		local refreshed = F.RefreshProfessionsSmartNav and F.RefreshProfessionsSmartNav()
+		if refreshed and F.WireGamepadDetailNav and FR.page and FR.page:IsVisible() then
+			F.WireGamepadDetailNav(FR.page)
+		end
+	end
+end
 local function EnsureAuctionHouseWatcher()
 	if ahWatchFrame then return end
 	ahWatchFrame = CreateFrame("Frame")
@@ -316,18 +330,24 @@ local function EnsureAuctionHouseWatcher()
 	pcall(ahWatchFrame.RegisterEvent, ahWatchFrame, "AUCTION_HOUSE_CLOSED")
 	pcall(ahWatchFrame.RegisterEvent, ahWatchFrame, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 	pcall(ahWatchFrame.RegisterEvent, ahWatchFrame, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
-	ahWatchFrame:SetScript("OnEvent", function()
-		if S.panel and S.panel:IsShown() and S.currentSpell and ns.Recipes[S.currentSpell] then
-			local prev = S.panel.auctionatorSearch and S.panel.auctionatorSearch:IsShown() or false
-			F.UpdateUnlearnedAuctionatorSearch(S.panel, S.currentSpell, ns.Recipes[S.currentSpell])
-			local now = S.panel.auctionatorSearch and S.panel.auctionatorSearch:IsShown() or false
-			if prev ~= now and InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function"
-				and InputUtil.IsGamepadUIEnabled() and not (InCombatLockdown and InCombatLockdown()) then
-				if _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-					pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
-				end
-				if F.WireGamepadDetailNav and FR.page then F.WireGamepadDetailNav(FR.page) end
-			end
+	ahWatchFrame:SetScript("OnEvent", function(_, event, arg1)
+		local auctioneer = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Auctioneer
+		if auctioneer and (event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+			and arg1 ~= auctioneer then
+			return
+		end
+		if not (S.panel and S.panel:IsShown()) then return end
+		-- Defer off the synchronous AH open/close event so SmartNavigation never
+		-- runs while AuctionHouseFrame is tearing down or transferring focus.
+		if C_Timer and C_Timer.After then
+			if ahWatchQueued then return end
+			ahWatchQueued = true
+			C_Timer.After(0, function()
+				ahWatchQueued = false
+				RefreshUnlearnedAuctionatorOnAHChange()
+			end)
+		else
+			RefreshUnlearnedAuctionatorOnAHChange()
 		end
 	end)
 end

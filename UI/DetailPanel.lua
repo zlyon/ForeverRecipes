@@ -81,10 +81,12 @@ local activePageForPanel
 local isSchematicMasked = false
 
 local function RefreshGamepadGroups()
-	if InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
+	if F.RefreshProfessionsSmartNav then
+		F.RefreshProfessionsSmartNav()
+	elseif InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
 		and not (InCombatLockdown and InCombatLockdown())
 		and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
-		and _G.ProfessionsFrame then
+		and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
 		pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
 	end
 end

@@ -28,6 +28,11 @@ local currentUpdate = {
 -- UPDATE_<major>_<minor>_<patch>_HIGHLIGHT_<n> keys; prune dropped versions from all Locales/*.lua.
 local UPDATE_HISTORY = {
 	{
+		version = "2.15.7",
+		title = L["UPDATE_2_15_7_TITLE"],
+		highlights = { L["UPDATE_2_15_7_HIGHLIGHT_1"], L["UPDATE_2_15_7_HIGHLIGHT_2"], L["UPDATE_2_15_7_HIGHLIGHT_3"], L["UPDATE_2_15_7_HIGHLIGHT_4"] },
+	},
+	{
 		version = "2.15.6",
 		title = L["UPDATE_2_15_6_TITLE"],
 		highlights = { L["UPDATE_2_15_6_HIGHLIGHT_1"], L["UPDATE_2_15_6_HIGHLIGHT_2"], L["UPDATE_2_15_6_HIGHLIGHT_3"] },
@@ -46,11 +51,6 @@ local UPDATE_HISTORY = {
 		version = "2.15.3",
 		title = L["UPDATE_2_15_3_TITLE"],
 		highlights = { L["UPDATE_2_15_3_HIGHLIGHT_1"], L["UPDATE_2_15_3_HIGHLIGHT_2"] },
-	},
-	{
-		version = "2.15.2",
-		title = L["UPDATE_2_15_2_TITLE"],
-		highlights = { L["UPDATE_2_15_2_HIGHLIGHT_1"], L["UPDATE_2_15_2_HIGHLIGHT_2"], L["UPDATE_2_15_2_HIGHLIGHT_3"] },
 	},
 }
 
@@ -270,7 +270,8 @@ function F.HookWhatsNew(page, frame, filterDropdown)
 			if self.frFooter then self.frFooter:Hide() end
 			if IsGamepadUI() and not inCombat
 				and not (FR.GamepadFilterMenu and FR.GamepadFilterMenu:IsShown())
-				and _G.SmartNavigation and type(_G.SmartNavigation.ShowCursor) == "function" then
+				and _G.SmartNavigation and type(_G.SmartNavigation.ShowCursor) == "function"
+				and (not F.IsProfessionsSmartNavActive or F.IsProfessionsSmartNavActive()) then
 				pcall(_G.SmartNavigation.ShowCursor, _G.SmartNavigation, false)
 			end
 		end)

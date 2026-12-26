@@ -290,6 +290,9 @@ do
 			overlay:SetAllPoints(mm)
 			overlay:SetFrameLevel(targetLevel)
 			overlay:EnableMouse(false)
+			if type(SmartNavigation_MarkFrameIgnored) == "function" and not (InCombatLockdown and InCombatLockdown()) then
+				pcall(SmartNavigation_MarkFrameIgnored, overlay)
+			end
 		elseif overlay.GetFrameLevel and overlay:GetFrameLevel() < targetLevel then
 			overlay:SetFrameLevel(targetLevel)
 		end

@@ -22,6 +22,62 @@ end
 local sortResetHooked = setmetatable({}, { __mode = "k" })
 local filterOverlayByDropdown = setmetatable({}, { __mode = "k" })
 local filterOpenHooked = setmetatable({}, { __mode = "k" })
+local modeIndicatorBySearch = setmetatable({}, { __mode = "k" })
+
+-- Custom sorts, appearance filters and saved ranges enable the native reset action.
+local function ForeverDefaultFilters()
+	local api, professions = C_TradeSkillUI, Professions
+	if not (api and professions) then return end
+	for _, key in ipairs({ "GetDefaultShowUnlearned", "GetNewestKnownProfessionInfo", "GetProfessionInfo", "AreAllSourcesUnfiltered" }) do
+		if type(professions[key]) ~= "function" then return end
+	end
+	-- Forever resets unlearned to false; the shared native checker requires true.
+	if professions.GetDefaultShowUnlearned() ~= false then return end
+	for _, key in ipairs({ "GetShowUnlearned", "GetShowLearned", "GetOnlyShowMakeableRecipes",
+		"GetOnlyShowSkillUpRecipes", "GetOnlyShowFirstCraftRecipes", "AreAnyInventorySlotsFiltered", "AnyRecipeCategoriesFiltered" }) do
+		if type(api[key]) ~= "function" then return end
+	end
+	local newest = professions.GetNewestKnownProfessionInfo()
+	local current = professions.GetProfessionInfo()
+	local defaultSkillLine = not newest or (current and (current.professionID == newest.professionID
+		or (current.parentProfessionID and current.parentProfessionID == newest.professionID)))
+	return not not (defaultSkillLine and api.GetShowUnlearned() == false and api.GetShowLearned()
+		and not api.GetOnlyShowMakeableRecipes() and not api.GetOnlyShowSkillUpRecipes()
+		and not api.GetOnlyShowFirstCraftRecipes() and not api.AreAnyInventorySlotsFiltered()
+		and not api.AnyRecipeCategoriesFiltered() and professions.AreAllSourcesUnfiltered())
+end
+
+local function AddonFiltersAreDefault()
+	if F.IsLinkedView() then return true end
+	return F.RequestedSortMode() == "categories" and not F.ActiveAppearanceFilter()
+		and FR.RecipeFilters.RangesAreDefault() and not FR.RecipeFilters.Binding()
+		and not (FR.RecipeFilters.RecipeItemBinding and FR.RecipeFilters.RecipeItemBinding())
+		and not (FR.RecipeFilters.OnlyFavoritesEnabled and FR.RecipeFilters.OnlyFavoritesEnabled())
+		and not (ForeverRecipesDB and ForeverRecipesDB.onlyCraftsmansWrits == true and F.ProfessionHasCraftsmansWrits and F.ProfessionHasCraftsmansWrits(S.currentLine))
+		and not (ForeverRecipesDB and ForeverRecipesDB.seasonalFilter ~= nil)
+		and not F.LearnedCategoriesFirst()
+		and not (ForeverRecipesDB and ForeverRecipesDB.ignoreVendorReagents)
+		and not (F.HasSessionNativeFilters and F.HasSessionNativeFilters())
+end
+
+local function SyncFilterResetButton(dropdown, allowNativeFallback)
+	local reset = dropdown and dropdown.ResetButton
+	if not reset then return end
+	if InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
+		and InCombatLockdown and InCombatLockdown() then return end
+	local foreverDefault = ForeverDefaultFilters()
+	if foreverDefault ~= nil then
+		reset:SetShown(not (foreverDefault and AddonFiltersAreDefault()))
+		return
+	end
+	if allowNativeFallback and type(dropdown.ValidateResetState) == "function"
+		and not (InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()) then
+		pcall(dropdown.ValidateResetState, dropdown)
+		return
+	end
+	local isDefault = (not reset:IsShown()) and AddonFiltersAreDefault()
+	reset:SetShown(not isDefault)
+end
 
 local function HookFilterSortReset(page, rebuild)
 	local dropdown = page.RecipeList and page.RecipeList.FilterDropdown
@@ -59,59 +115,16 @@ local function HookFilterSortReset(page, rebuild)
 		if FR.GamepadFilterMenu and FR.GamepadFilterMenu.Hide then FR.GamepadFilterMenu:Hide() end
 		if previous ~= "categories" or appearance or rangesChanged or categoriesChanged or materialsChanged
 			or sessionChanged or bindingChanged or recipeBindingChanged or favoritesChanged or seasonalChanged or writsChanged then rebuild() end
-		if dropdown and type(dropdown.ValidateResetState) == "function" then
-			C_Timer.After(0, function() pcall(dropdown.ValidateResetState, dropdown) end)
+		if dropdown and C_Timer and C_Timer.After then
+			C_Timer.After(0, function() SyncFilterResetButton(dropdown, true) end)
 		end
 	end)
-	-- Custom sorts, appearance filters and saved ranges enable the native reset action.
-	local function ForeverDefaultFilters()
-		local api, professions = C_TradeSkillUI, Professions
-		if not (api and professions) then return end
-		for _, key in ipairs({ "GetDefaultShowUnlearned", "GetNewestKnownProfessionInfo", "GetProfessionInfo", "AreAllSourcesUnfiltered" }) do
-			if type(professions[key]) ~= "function" then return end
-		end
-		-- Forever resets unlearned to false; the shared native checker requires true.
-		if professions.GetDefaultShowUnlearned() ~= false then return end
-		for _, key in ipairs({ "GetShowUnlearned", "GetShowLearned", "GetOnlyShowMakeableRecipes",
-			"GetOnlyShowSkillUpRecipes", "GetOnlyShowFirstCraftRecipes", "AreAnyInventorySlotsFiltered", "AnyRecipeCategoriesFiltered" }) do
-			if type(api[key]) ~= "function" then return end
-		end
-		local newest = professions.GetNewestKnownProfessionInfo()
-		local current = professions.GetProfessionInfo()
-		local defaultSkillLine = not newest or (current and (current.professionID == newest.professionID
-			or (current.parentProfessionID and current.parentProfessionID == newest.professionID)))
-		return not not (defaultSkillLine and api.GetShowUnlearned() == false and api.GetShowLearned()
-			and not api.GetOnlyShowMakeableRecipes() and not api.GetOnlyShowSkillUpRecipes()
-			and not api.GetOnlyShowFirstCraftRecipes() and not api.AreAnyInventorySlotsFiltered()
-			and not api.AnyRecipeCategoriesFiltered() and professions.AreAllSourcesUnfiltered())
-	end
-	local function AddonFiltersAreDefault()
-		if F.IsLinkedView() then return true end
-		return F.RequestedSortMode() == "categories" and not F.ActiveAppearanceFilter()
-			and FR.RecipeFilters.RangesAreDefault() and not FR.RecipeFilters.Binding()
-			and not (FR.RecipeFilters.RecipeItemBinding and FR.RecipeFilters.RecipeItemBinding())
-			and not (FR.RecipeFilters.OnlyFavoritesEnabled and FR.RecipeFilters.OnlyFavoritesEnabled())
-			and not (ForeverRecipesDB and ForeverRecipesDB.onlyCraftsmansWrits == true and F.ProfessionHasCraftsmansWrits and F.ProfessionHasCraftsmansWrits(S.currentLine))
-			and not (ForeverRecipesDB and ForeverRecipesDB.seasonalFilter ~= nil)
-			and not F.LearnedCategoriesFirst()
-			and not (ForeverRecipesDB and ForeverRecipesDB.ignoreVendorReagents)
-			and not (F.HasSessionNativeFilters and F.HasSessionNativeFilters())
-	end
 	-- Keep FilterDropdown.isDefaultCallback Blizzard-owned in all UI modes so
 	-- ProfessionsFrame:Show -> CraftingPage:Init -> ValidateResetState stays
 	-- taint-free and never propagates taint into UIParentPanelManager.
 	if type(dropdown.ValidateResetState) == "function" then
 		hooksecurefunc(dropdown, "ValidateResetState", function()
-			if InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
-				and InCombatLockdown and InCombatLockdown() then return end
-			local foreverDefault = ForeverDefaultFilters()
-			local isDefault
-			if foreverDefault ~= nil then
-				isDefault = foreverDefault and AddonFiltersAreDefault()
-			else
-				isDefault = (not reset:IsShown()) and AddonFiltersAreDefault()
-			end
-			reset:SetShown(not isDefault)
+			SyncFilterResetButton(dropdown, false)
 		end)
 	end
 end
@@ -309,10 +322,13 @@ local function UpdateRecipeModeIndicator(page)
 	if not search then return end
 	HookSearchTips(page, search)
 	HookNativeOutputShiftSearch(page)
-	local indicator = search.frRecipeModeIndicator
+	local indicator = modeIndicatorBySearch[search]
 	if not indicator then
 		indicator = CreateFrame("Button", nil, search, "UIPanelButtonTemplate")
-		search.frRecipeModeIndicator = indicator
+		modeIndicatorBySearch[search] = indicator
+		if type(SmartNavigation_MarkFrameIgnored) == "function" and not (InCombatLockdown and InCombatLockdown()) then
+			pcall(SmartNavigation_MarkFrameIgnored, indicator)
+		end
 		indicator:SetFrameLevel(search:GetFrameLevel() + 2)
 		indicator:SetPoint("RIGHT", search, "RIGHT", 0, 0)
 		indicator:EnableMouse(true)
@@ -398,7 +414,7 @@ local function UpdateRecipeModeIndicator(page)
 	indicator:SetShown(active)
 	-- Clearing a custom mode does not generate a native menu response.
 	local dropdown = page.RecipeList.FilterDropdown
-	if dropdown and type(dropdown.ValidateResetState) == "function" then dropdown:ValidateResetState() end
+	if dropdown then SyncFilterResetButton(dropdown, true) end
 end
 
 -- Change this ID only when there is a new player-facing announcement to show.
@@ -858,7 +874,26 @@ function F.HookPage()
 		end
 		UpdateRecipeModeIndicator(page)
 		showHistory = F.HookWhatsNew(page, frame, dropdown)
+		local focusSyncQueued = false
+		if type(frame.UpdateSmartNavFocus) == "function" then
+			hooksecurefunc(frame, "UpdateSmartNavFocus", function()
+				if focusSyncQueued or not IsGamepadUI() or not (C_Timer and C_Timer.After) then return end
+				focusSyncQueued = true
+				C_Timer.After(0, function()
+					focusSyncQueued = false
+					if not (F.IsProfessionsSmartNavActive and F.IsProfessionsSmartNavActive()) then return end
+					if not (page and page:IsVisible()) or F.IsLinkedView() then return end
+					if S.pendingSmartNavRefresh and F.RefreshProfessionsSmartNav and F.RefreshProfessionsSmartNav(false) then
+						if F.WireGamepadDetailNav then F.WireGamepadDetailNav(page) end
+					end
+					if FR.ScrollList and FR.ScrollList.SyncGamepadScrollBar then
+						FR.ScrollList.SyncGamepadScrollBar()
+					end
+				end)
+			end)
+		end
 		frame:HookScript("OnHide", function()
+			S.pendingSmartNavRefresh = nil
 			local nav = FR.navigation
 			local pending = nav and nav.pending
 			if ((pending and pending.usingOpenRecipe) or (nav and nav.pendingAsyncOpen)) and C_Timer and C_Timer.After then

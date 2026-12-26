@@ -11,7 +11,7 @@ local L, F = ns.L, ns.internal
 local Scan = {}
 ns.AuctionScan = Scan
 local frame = CreateFrame("Frame")
-local button, open, running, targets, ownQuery, hookedQuery
+local button, open, running, targets, ownQuery, hookedQuery, marketMismatch
 local buttonText, lastBrowseCount
 local uiElapsed, message = 0, L["Keep the Auction House open until the scan finishes."]
 local MAX_ROWS, MAX_PENDING = 250, 256
@@ -166,9 +166,62 @@ function Scan.IsButtonHidden()
 	return ForeverRecipesDB and ForeverRecipesDB.hideAuctionScanButton == true or false
 end
 
+local function IsGamepadUI()
+	return InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled() == true
+end
+
+local NEXT_STRATA = {
+	BACKGROUND = "LOW",
+	LOW = "MEDIUM",
+	MEDIUM = "HIGH",
+	HIGH = "DIALOG",
+}
+
+local function SyncButtonPresentation(parent)
+	if not (button and parent) then return end
+	local onUIParent = _G.UIParent ~= nil and button.GetParent and button:GetParent() == _G.UIParent
+	local targetStrata, targetLevel, targetScale
+	if onUIParent then
+		-- AuctionHouseFrame is toplevel="true", so a UIParent sibling at the same strata
+		-- gets drawn behind the AH window; step one strata above while staying below TOOLTIP.
+		if parent.GetFrameStrata then
+			targetStrata = NEXT_STRATA[parent:GetFrameStrata()] or "DIALOG"
+		end
+		targetLevel = 20
+		if parent.GetScale then
+			local scale = parent:GetScale()
+			if type(scale) == "number" and scale > 0 then targetScale = scale end
+		end
+	else
+		if parent.GetFrameStrata then targetStrata = parent:GetFrameStrata() end
+		if parent.GetFrameLevel then targetLevel = (parent:GetFrameLevel() or 0) + 20 end
+		targetScale = 1
+	end
+	if targetStrata and button.SetFrameStrata
+		and (not button.GetFrameStrata or button:GetFrameStrata() ~= targetStrata) then
+		button:SetFrameStrata(targetStrata)
+	end
+	if targetLevel and button.SetFrameLevel
+		and (not button.GetFrameLevel or button:GetFrameLevel() ~= targetLevel) then
+		button:SetFrameLevel(targetLevel)
+	end
+	if targetScale and button.SetScale then
+		local curScale = button.GetScale and button:GetScale()
+		if type(curScale) ~= "number" or math.abs(curScale - targetScale) > 0.0001 then
+			button:SetScale(targetScale)
+		end
+	end
+end
+
 local function UpdateButton()
 	if not button then return end
-	if not open or HasPriceAddon() or Scan.IsButtonHidden() then button:Hide(); return end
+	local parent = AuctionHouseFrame or AuctionFrame
+	if not open or HasPriceAddon() or Scan.IsButtonHidden()
+		or (parent and parent.IsShown and not parent:IsShown()) then
+		button:Hide()
+		return
+	end
+	SyncButtonPresentation(parent)
 	button:Show()
 	if running then
 		button:Enable()
@@ -227,6 +280,7 @@ local function Complete()
 	if type(ForeverRecipesDB.auctionPrices) ~= "table" then ForeverRecipesDB.auctionPrices = {} end
 	ForeverRecipesDB.auctionPrices[scan.key] = { prices = scan.prices, scannedAt = scan.observedAt, market = scan.market,
 		older = scan.retained > 0 and scan.older or nil }
+	marketMismatch = false
 	if scan.api == "browse" then lastBrowseCount = scan.count end
 	local summary = ns.Format("Scan complete: updated %d relevant item prices.", scan.updated)
 	if scan.retained > 0 then summary = summary .. ns.Format(" %d older prices retained.", scan.retained) end
@@ -413,12 +467,38 @@ CreateButton = function()
 	local parent = AuctionHouseFrame or AuctionFrame
 	Trace("CreateButton", button and "already created" or (parent and "parent found" or "no auction frame"))
 	if not parent then return end
-	-- Place the scan button inside the Auction House footer bar next to the money
-	-- frame so it stays clear of bottom tabs added by other AH addons.
+	-- In Gamepad UI, parent to UIParent so CreateFrame never triggers Blizzard's
+	-- SmartNavigation:UpdateParent(AuctionHouseFrame) / RefreshButtonGroups.
+	-- In Mouse & Keyboard UI, SmartNavigation is inactive so parent natively to
+	-- AuctionHouseFrame for exact toplevel z-order alongside other windows.
+	local buttonParent = (IsGamepadUI() and _G.UIParent) or parent
 	if button then
+		if button.GetParent and button.SetParent and button:GetParent() ~= buttonParent
+			and not (InCombatLockdown and InCombatLockdown()) then
+			button:SetParent(buttonParent)
+		end
 		button:ClearAllPoints()
 	else
-		button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+		button = CreateFrame("Button", nil, buttonParent, "UIPanelButtonTemplate")
+		if type(SmartNavigation_MarkFrameIgnored) == "function" and not (InCombatLockdown and InCombatLockdown()) then
+			pcall(SmartNavigation_MarkFrameIgnored, button)
+		end
+		if button.SetMotionScriptsWhileDisabled then button:SetMotionScriptsWhileDisabled(true) end
+		button:SetScript("OnClick", function() if running then Scan.Cancel() else Scan.Start() end end)
+		button:SetScript("OnEnter", function(self)
+			local tip = F.OwnTooltip and F.OwnTooltip(self, "ANCHOR_BOTTOM") or GameTooltip
+			if tip == GameTooltip then tip:SetOwner(self, "ANCHOR_BOTTOM") end
+			tip:SetText(L["ForeverRecipes auction prices"], 1, 0.82, 0)
+			local ready, reason = CanStart()
+			tip:AddLine(running and L["Click to cancel. Previous prices are kept until a scan completes."] or
+				(not ready and reason or L["Scan buyouts for craft costs, profits, and disenchant estimates."]), 1, 1, 1, true)
+			if not running then tip:AddLine(message, 0.7, 0.7, 0.7, true) end
+			if F.USE_LOCALIZED_TOOLTIP_FONT then F.ApplyLocalizedTooltipFonts(tip, 1) end
+			tip:Show()
+		end)
+		button:SetScript("OnLeave", function(self)
+			if F.HideOwnTooltip then F.HideOwnTooltip(self) else GameTooltip:Hide() end
+		end)
 	end
 	button:SetSize(150, 22)
 	local moneyBorder = parent.MoneyFrameBorder or parent.MoneyFrameInset
@@ -427,28 +507,21 @@ CreateButton = function()
 	else
 		button:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 174, 4)
 	end
-	button:SetFrameLevel(parent:GetFrameLevel() + 20)
-	if button.SetMotionScriptsWhileDisabled then button:SetMotionScriptsWhileDisabled(true) end
-	button:SetScript("OnClick", function() if running then Scan.Cancel() else Scan.Start() end end)
-	button:SetScript("OnEnter", function(self)
-		local tip = F.OwnTooltip and F.OwnTooltip(self, "ANCHOR_BOTTOM") or GameTooltip
-		if tip == GameTooltip then tip:SetOwner(self, "ANCHOR_BOTTOM") end
-		tip:SetText(L["ForeverRecipes auction prices"], 1, 0.82, 0)
-		local ready, reason = CanStart()
-		tip:AddLine(running and L["Click to cancel. Previous prices are kept until a scan completes."] or
-			(not ready and reason or L["Scan buyouts for craft costs, profits, and disenchant estimates."]), 1, 1, 1, true)
-		if not running then tip:AddLine(message, 0.7, 0.7, 0.7, true) end
-		if F.USE_LOCALIZED_TOOLTIP_FONT then F.ApplyLocalizedTooltipFonts(tip, 1) end
-		tip:Show()
-	end)
-	button:SetScript("OnLeave", function(self)
-		if F.HideOwnTooltip then F.HideOwnTooltip(self) else GameTooltip:Hide() end
-	end)
+	SyncButtonPresentation(parent)
 	Trace("CreateButton", "setup complete")
 end
 
+local function HasMarketMismatch()
+	if HasPriceAddon() then return false end
+	local db = ForeverRecipesDB and ForeverRecipesDB.auctionPrices
+	local record = type(db) == "table" and db[MarketKey()]
+	if type(record) ~= "table" or type(record.prices) ~= "table" or type(record.scannedAt) ~= "number" then
+		return false
+	end
+	return record.market ~= MarketType()
+end
+
 local function SetAuctionOpen(isOpen)
-	local changed = (open == true) ~= isOpen
 	open = isOpen
 	if isOpen and not HasPriceAddon() then
 		CreateButton(); HookQueries()
@@ -458,7 +531,19 @@ local function SetAuctionOpen(isOpen)
 		frame:SetScript("OnUpdate", nil)
 	end
 	UpdateButton()
-	if changed then Changed() end
+	-- Only invalidate pricing caches when entering/leaving a mismatched AH market
+	-- (e.g. Neutral AH while holding a City AH snapshot), avoiding full cache wipes
+	-- and recipe-list rebuilds on every routine AH open/close.
+	if isOpen then
+		local mismatch = HasMarketMismatch()
+		if mismatch ~= (marketMismatch == true) then
+			marketMismatch = mismatch
+			Changed()
+		end
+	elseif marketMismatch then
+		marketMismatch = false
+		Changed()
+	end
 end
 
 local hookedFrames = {}

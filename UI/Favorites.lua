@@ -135,8 +135,13 @@ function FR.GetGamepadOutputButton(page)
 		outputIcon:HookScript("OnHide", function() gpOut:Hide() end)
 		gpOut:SetShown(outputIcon:IsShown())
 		FR.gamepadOutputHit = gpOut
-		if not inCombat and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-			pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+		if not inCombat then
+			if F.RefreshProfessionsSmartNav then
+				F.RefreshProfessionsSmartNav()
+			elseif _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+				and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+			end
 		end
 	else
 		gpOut:SetShown(outputIcon:IsShown())
@@ -781,9 +786,13 @@ local function UpdateGamepadTrackButton(page, form, recipe, isGamepad, fallback)
 		gpLink:Hide()
 		if wasShown then navChanged = true end
 	end
-	if navChanged and isGamepad and page and page:IsVisible() and not (InCombatLockdown and InCombatLockdown())
-		and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-		pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+	if navChanged and isGamepad and page and page:IsVisible() and not (InCombatLockdown and InCombatLockdown()) then
+		if F.RefreshProfessionsSmartNav then
+			F.RefreshProfessionsSmartNav()
+		elseif _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+			and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+			pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+		end
 	end
 end
 
@@ -800,9 +809,10 @@ local favoriteButtonHooked = setmetatable({}, { __mode = "k" })
 -- The list and detail panel may hold different copies of the same recipe.
 function FR.Favorites.RefreshDetails(recipeID)
 	if FR.DeferDiagnosticRowRefresh and FR.DeferDiagnosticRowRefresh(FR.page) then FR.pendingRecipeDetails = FR.page; return end
+	local isGamepad = InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
 	local form = FR.page and FR.page.SchematicForm
 	local button = form and form.FavoriteButton
-	local info = button and favoriteButtonRecipe[button]
+	local info = (not isGamepad) and button and favoriteButtonRecipe[button]
 	if info and (not recipeID or info.recipeID == recipeID) then
 		local fav = FR.Favorites.Sync(info)
 		button:SetChecked(fav == true)
@@ -838,9 +848,13 @@ function FR.Favorites.UpdateDetails(page, recipe, fallback)
 			local wasShown = FR.Favorites.gamepadButton:IsShown()
 			FR.Favorites.gamepadButton.frRecipe = nil
 			FR.Favorites.gamepadButton:Hide()
-			if wasShown and isGamepad and page and page:IsVisible() and not (InCombatLockdown and InCombatLockdown())
-				and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+			if wasShown and isGamepad and page and page:IsVisible() and not (InCombatLockdown and InCombatLockdown()) then
+				if F.RefreshProfessionsSmartNav then
+					F.RefreshProfessionsSmartNav()
+				elseif _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+					and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+					pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+				end
 			end
 		end
 		UpdateGamepadTrackButton(page, form, nil, isGamepad, nil)
@@ -865,9 +879,13 @@ function FR.Favorites.UpdateDetails(page, recipe, fallback)
 			if gpBtn.SyncHighlight then gpBtn:SyncHighlight() end
 			UpdateGamepadFavoriteVisual(gpBtn, fav == true)
 			gpBtn:Show()
-			if not wasShown and isGamepad and not (InCombatLockdown and InCombatLockdown())
-				and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+			if not wasShown and isGamepad and not (InCombatLockdown and InCombatLockdown()) then
+				if F.RefreshProfessionsSmartNav then
+					F.RefreshProfessionsSmartNav()
+				elseif _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+					and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+					pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+				end
 			end
 		elseif FR.Favorites.gamepadButton then
 			FR.Favorites.gamepadButton.frRecipe = nil
@@ -881,6 +899,40 @@ function FR.Favorites.UpdateDetails(page, recipe, fallback)
 		return
 	end
 	if not button then return end
+	local fav = FR.Favorites.Sync(recipe)
+	local minimized = ProfessionsUtil and ProfessionsUtil.IsCraftingMinimized and ProfessionsUtil.IsCraftingMinimized()
+	local expanded = FR.WindowExpand and FR.WindowExpand.IsEnabled()
+	if isGamepad and FR.Favorites.Editable() then
+		-- Blizzard's FavoriteButton is not reachable by SmartNavigation; hide it without
+		-- mutating its native OnClick or mixin fields (keeping Y -> More Options taint-free),
+		-- and show an addon-owned focusable star button in its exact spot.
+		button:Hide()
+		local gpBtn = GetGamepadFavoriteButton(page, form)
+		local wasShown = gpBtn:IsShown()
+		gpBtn.frRecipe = recipe
+		gpBtn:ClearAllPoints()
+		if minimized then
+			gpBtn:SetPoint("TOPRIGHT", form, "TOPRIGHT", -10, -10)
+		elseif expanded then
+			gpBtn:SetPoint("RIGHT", form, "TOPRIGHT", -22, -36)
+		else
+			gpBtn:SetPoint("LEFT", form.OutputText, "RIGHT", 4, 1)
+		end
+		if gpBtn.SyncHighlight then gpBtn:SyncHighlight() end
+		UpdateGamepadFavoriteVisual(gpBtn, fav == true)
+		gpBtn:Show()
+		if not wasShown and not (InCombatLockdown and InCombatLockdown()) then
+			if F.RefreshProfessionsSmartNav then
+				F.RefreshProfessionsSmartNav()
+			elseif _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function"
+				and _G.ProfessionsFrame and _G.ProfessionsFrame:IsVisible() then
+				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
+			end
+		end
+		UpdateGamepadTrackButton(page, form, recipe, isGamepad, nil)
+		if F.WireGamepadDetailNav then F.WireGamepadDetailNav(page) end
+		return
+	end
 	favoriteButtonRecipe[button] = recipe
 	if not favoriteButtonHooked[button] then
 		favoriteButtonHooked[button] = true
@@ -896,14 +948,11 @@ function FR.Favorites.UpdateDetails(page, recipe, fallback)
 			if onEnter then onEnter(self) end
 		end)
 	end
-	local fav = FR.Favorites.Sync(recipe)
 	button:SetChecked(fav == true)
 	button:SetIsFavorite(fav == true)
 	button:SetEnabled(FR.Favorites.Editable())
 	button:EnableMouse(true)
 	-- These are Blizzard's own anchors, including its minimized layout.
-	local minimized = ProfessionsUtil and ProfessionsUtil.IsCraftingMinimized and ProfessionsUtil.IsCraftingMinimized()
-	local expanded = FR.WindowExpand and FR.WindowExpand.IsEnabled()
 	button:ClearAllPoints()
 	if minimized then
 		button:SetPoint("TOPRIGHT", form, "TOPRIGHT", -10, -10)
@@ -920,36 +969,11 @@ function FR.Favorites.UpdateDetails(page, recipe, fallback)
 		end
 		button:SetPoint("LEFT", form.OutputText, "RIGHT", 4, 1)
 	end
-	if isGamepad and FR.Favorites.Editable() then
-		-- Blizzard's FavoriteButton is not reachable by SmartNavigation; show an addon-owned
-		-- focusable star button in its exact spot and wire D-pad Right from OutputIcon.
-		button:Hide()
-		local gpBtn = GetGamepadFavoriteButton(page, form)
-		local wasShown = gpBtn:IsShown()
-		gpBtn.frRecipe = recipe
-		gpBtn:ClearAllPoints()
-		if minimized then
-			gpBtn:SetPoint("TOPRIGHT", form, "TOPRIGHT", -10, -10)
-		elseif expanded then
-			gpBtn:SetPoint("RIGHT", form, "TOPRIGHT", -22, -36)
-		else
-			gpBtn:SetPoint("LEFT", form.OutputText, "RIGHT", 4, 1)
-		end
-		if gpBtn.SyncHighlight then gpBtn:SyncHighlight() end
-		UpdateGamepadFavoriteVisual(gpBtn, fav == true)
-		gpBtn:Show()
-		if not (InCombatLockdown and InCombatLockdown()) then
-			if not wasShown and _G.SmartNavigation and type(_G.SmartNavigation.RefreshButtonGroups) == "function" and _G.ProfessionsFrame then
-				pcall(_G.SmartNavigation.RefreshButtonGroups, _G.SmartNavigation, _G.ProfessionsFrame)
-			end
-		end
-	else
-		if FR.Favorites.gamepadButton then
-			FR.Favorites.gamepadButton.frRecipe = nil
-			FR.Favorites.gamepadButton:Hide()
-		end
-		button:Show()
+	if FR.Favorites.gamepadButton then
+		FR.Favorites.gamepadButton.frRecipe = nil
+		FR.Favorites.gamepadButton:Hide()
 	end
+	button:Show()
 	UpdateGamepadTrackButton(page, form, recipe, isGamepad, nil)
 	if isGamepad and F.WireGamepadDetailNav then F.WireGamepadDetailNav(page) end
 end
