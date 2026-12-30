@@ -677,10 +677,27 @@ L["choose 1 of %d"] = "scegli 1 su %d"
 L["final choice"] = "ultima scelta"
 L["final specialization"] = "ultima specializzazione"
 
--- Source locked announcement
-L["MAPS_VENDORS_ANNOUNCEMENT"] = "Attiva o nascondi separatamente gli indicatori di Azeroth, continenti e zone in Filtro > Opzioni > Mappe e venditori o dall'icona sulla mappa del mondo (Clic sinistro: Zona, Clic destro: Minimappa, Maiusc + Clic sinistro: Continente, Maiusc + Clic destro: Azeroth)."
+L["No reputation"] = "Senza reputazione"
+L["Met standing"] = "Reputazione soddisfatta"
+L["Reputation only"] = "Solo reputazione"
+L["Show recipes regardless of reputation requirements."] = "Mostra le ricette indipendentemente dai requisiti di reputazione."
+L["Hide recipes that require faction reputation to buy, earn, or learn."] = "Nasconde le ricette che richiedono reputazione di fazione per essere acquistate, ottenute o apprese."
+L["Recipes with a non-reputation source stay visible. Preserved across filter resets."] = "Le ricette con una fonte senza reputazione restano visibili. Conservato al ripristino dei filtri."
+L["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."] = "Mantiene le ricette senza requisito di reputazione e quelle per cui raggiungi già il livello di fazione."
+L["Hides reputation recipes above your current standing. Preserved across filter resets."] = "Nasconde le ricette con reputazione superiore al tuo grado attuale. Conservato al ripristino dei filtri."
+L["Show only recipes that require faction reputation to obtain."] = "Mostra solo le ricette che richiedono reputazione di fazione per essere ottenute."
+L["Preserved across filter resets."] = "Conservato al ripristino dei filtri."
+
+-- Reputation filter announcement
+L["REPUTATION_FILTER_ANNOUNCEMENT"] = "Filtra le ricette per reputazione di fazione in Filtro > Fonte > Reputazione (Tutti, Senza reputazione, Reputazione soddisfatta, Solo reputazione). La tua scelta viene conservata al ripristino dei filtri, e Stagionale è stato spostato sotto Oggetto ricetta."
 
 -- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+L["UPDATE_2_15_8_TITLE"] = "Filtro reputazione, Maiusc-clic all'asta e correzioni"
+L["UPDATE_2_15_8_HIGHLIGHT_1"] = "Aggiunto il filtro Reputazione (Tutti, Senza reputazione, Reputazione soddisfatta, Solo reputazione) in Filtro > Fonte (conservato al ripristino) e spostato Stagionale sotto Oggetto ricetta."
+L["UPDATE_2_15_8_HIGHLIGHT_2"] = "Maiusc + clic sinistro su una ricetta con la Casa d'Aste aperta ora cerca l'oggetto ricetta per le ricette non apprese e l'oggetto creato per quelle apprese, mantenendo i link in chat."
+L["UPDATE_2_15_8_HIGHLIGHT_3"] = "I dettagli delle ricette non apprese e Materiali disponibili ora contano solo i reagenti nelle borse, come le ricette apprese, aggiornandosi in tempo reale."
+L["UPDATE_2_15_8_HIGHLIGHT_4"] = "Risolto un blocco del controller in modalità Gamepad quando si inserisce un link di ricetta con testo non inviato in chat, e ridotto il carico a riposo dei segnalini dei mercanti sulla minimappa mantenendo il movimento fluido."
+L["UPDATE_2_15_8_HIGHLIGHT_5"] = "Aggiornamento del database: rimosso un mercante errato da un modello di Conciatura."
 L["UPDATE_2_15_7_TITLE"] = "Correzioni controller, Preferiti e filtro fazione"
 L["UPDATE_2_15_7_HIGHLIGHT_1"] = "Nasconde automaticamente da Mancanti le ricette vincolate alla raccolta esclusive della fazione avversaria sia per l'Alleanza sia per l'Orda, mantenendo visibili le ricette scambiabili tra fazioni."
 L["UPDATE_2_15_7_HIGHLIGHT_2"] = "Aggiornamento database: rimosso un venditore errato da un modello di Conciatura."
@@ -695,6 +712,3 @@ L["UPDATE_2_15_5_HIGHLIGHT_1"] = "Attiva o nascondi separatamente gli indicatori
 L["UPDATE_2_15_4_TITLE"] = "Filtri fonte e aggiornamento database"
 L["UPDATE_2_15_4_HIGHLIGHT_1"] = "Cliccando la X per ripristinare i filtri ora vengono mantenute le selezioni in Filtro > Fonte (Istruttore, Mercante, Bottino, Missione, Interagibile, Fonte bloccata e Sconosciuto), proprio come Mostra sempre le ricette apprese."
 L["UPDATE_2_15_4_HIGHLIGHT_2"] = "Aggiornamento database: corretto il requisito di abilità per apprendere una ricetta di Alchimia."
-L["UPDATE_2_15_3_TITLE"] = "Aggiornamento del database"
-L["UPDATE_2_15_3_HIGHLIGHT_1"] = "Aggiornate le probabilità di bottino di creature e contenitori, aggiunte posizioni dei PNG, PNG iniziali delle missioni e fazioni di reputazione mancanti, e rimossi i mercanti duplicati."
-L["UPDATE_2_15_3_HIGHLIGHT_2"] = "Rimossi gli avvisi non confermati di scorte limitate dai venditori con scorte illimitate e corretti i requisiti di abilità degli istruttori e i vincoli degli oggetti."

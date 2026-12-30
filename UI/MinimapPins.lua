@@ -20,6 +20,12 @@ do
 
 	local hooked = false
 	local overlay = nil
+	local loopActive = false
+	local updateElapsed = 0
+	local movingUntil = 0
+	local IDLE_INTERVAL = 0.10
+	local MOVING_INTERVAL = 0.016
+	local MOVING_HOLD = 0.25
 	local pinPool = {}
 	local activeByNpc = {}
 	local activeCount = 0
@@ -117,22 +123,22 @@ do
 
 	local function PlayerWorldPos()
 		if type(UnitPosition) == "function" then
-			local ok, pNorth, pWest, _, pInst = pcall(UnitPosition, "player")
-			if ok and IsFiniteNumber(pInst) and IsFiniteNumber(pNorth) and IsFiniteNumber(pWest) then
+			local pNorth, pWest, _, pInst = UnitPosition("player")
+			if IsFiniteNumber(pInst) and IsFiniteNumber(pNorth) and IsFiniteNumber(pWest) then
 				return pInst, pNorth, pWest
 			end
 		end
 		if C_Map and type(C_Map.GetBestMapForUnit) == "function"
 			and type(C_Map.GetPlayerMapPosition) == "function"
 			and type(C_Map.GetWorldPosFromMapPos) == "function" then
-			local okM, mapID = pcall(C_Map.GetBestMapForUnit, "player")
-			if okM and mapID then
-				local okP, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
-				if okP and pos then
-					local okW, instID, worldPos = pcall(C_Map.GetWorldPosFromMapPos, mapID, pos)
-					if okW and IsFiniteNumber(instID) and worldPos and type(worldPos.GetXY) == "function" then
-						local okXY, wx, wy = pcall(worldPos.GetXY, worldPos)
-						if okXY and IsFiniteNumber(wx) and IsFiniteNumber(wy) then
+			local mapID = C_Map.GetBestMapForUnit("player")
+			if mapID then
+				local pos = C_Map.GetPlayerMapPosition(mapID, "player")
+				if pos then
+					local instID, worldPos = C_Map.GetWorldPosFromMapPos(mapID, pos)
+					if IsFiniteNumber(instID) and worldPos and type(worldPos.GetXY) == "function" then
+						local wx, wy = worldPos:GetXY()
+						if IsFiniteNumber(wx) and IsFiniteNumber(wy) then
 							return instID, wx, wy
 						end
 					end
@@ -144,8 +150,8 @@ do
 
 	local function MinimapViewRadius(mm)
 		if C_Minimap and type(C_Minimap.GetViewRadius) == "function" then
-			local ok, radius = pcall(C_Minimap.GetViewRadius)
-			if ok and IsFiniteNumber(radius) and radius > 0 then
+			local radius = C_Minimap.GetViewRadius()
+			if IsFiniteNumber(radius) and radius > 0 then
 				return radius
 			end
 		end
@@ -157,12 +163,10 @@ do
 
 	local function IsRotateMinimap()
 		if type(GetCVarBool) == "function" then
-			local ok, val = pcall(GetCVarBool, "rotateMinimap")
-			if ok then return val == true end
+			return GetCVarBool("rotateMinimap") == true
 		end
 		if type(GetCVar) == "function" then
-			local ok, val = pcall(GetCVar, "rotateMinimap")
-			if ok then return val == "1" end
+			return GetCVar("rotateMinimap") == "1"
 		end
 		return false
 	end
@@ -265,13 +269,21 @@ do
 		lastInst, lastNorth, lastWest, lastFacing, lastRadius, lastW, lastH, lastRotate, lastScale = nil, nil, nil, nil, nil, nil, nil, nil, nil
 	end
 
-	-- Update every rendered frame so pins stay locked to the scrolling minimap terrain.
-	local function OnOverlayUpdate()
+	-- Adaptive update loop: smooth tracking (up to 60 Hz) while moving/rotating with
+	-- visible pins, 10 Hz when idle or away from vendors, and stopped in vendor-free instances.
+	local function OnOverlayUpdate(_, elapsed)
+		updateElapsed = updateElapsed + (elapsed or 0)
+		local now = type(GetTime) == "function" and GetTime() or 0
+		local interval = (activeCount > 0 and now < movingUntil) and MOVING_INTERVAL or IDLE_INTERVAL
+		if updateElapsed < interval then return end
+		updateElapsed = 0
 		M.Refresh(false)
 	end
 
 	local function SyncUpdateLoop(active)
-		if not overlay then return end
+		if not overlay or loopActive == active then return end
+		loopActive = active
+		updateElapsed = 0
 		if active then
 			overlay:Show()
 			overlay:SetScript("OnUpdate", OnOverlayUpdate)
@@ -290,6 +302,13 @@ do
 			overlay:SetAllPoints(mm)
 			overlay:SetFrameLevel(targetLevel)
 			overlay:EnableMouse(false)
+			overlay:SetScript("OnHide", function(self)
+				if loopActive then
+					loopActive = false
+					updateElapsed = 0
+					self:SetScript("OnUpdate", nil)
+				end
+			end)
 			if type(SmartNavigation_MarkFrameIgnored) == "function" and not (InCombatLockdown and InCombatLockdown()) then
 				pcall(SmartNavigation_MarkFrameIgnored, overlay)
 			end
@@ -322,7 +341,10 @@ do
 	end
 
 	function M.Refresh(force)
-		if not EnsureOverlay() then return end
+		if force or not overlay or not hooked then
+			if not EnsureOverlay() then return end
+		end
+		if force then updateElapsed = 0 end
 		local mm = _G.Minimap
 		if not (mm and mm:IsVisible() and M.IsEnabled()) then
 			ReleaseAllPins()
@@ -330,7 +352,6 @@ do
 			SyncUpdateLoop(false)
 			return
 		end
-		SyncUpdateLoop(true)
 		if indexDirty then
 			RebuildIndex()
 			force = true
@@ -340,8 +361,19 @@ do
 		if pInst == nil then
 			ReleaseAllPins()
 			ResetLastState()
+			if not loopActive then SyncUpdateLoop(true) end
 			return
 		end
+
+		local candidates = byInstance[pInst]
+		if not candidates or #candidates == 0 then
+			ReleaseAllPins()
+			ResetLastState()
+			SyncUpdateLoop(false)
+			return
+		end
+
+		if not loopActive then SyncUpdateLoop(true) end
 
 		local mapW = mm.GetWidth and mm:GetWidth() or 0
 		local mapH = mm.GetHeight and mm:GetHeight() or 0
@@ -355,8 +387,8 @@ do
 		local rotate = IsRotateMinimap()
 		local facing = 0
 		if rotate and type(GetPlayerFacing) == "function" then
-			local okF, f = pcall(GetPlayerFacing)
-			if okF and IsFiniteNumber(f) then facing = f end
+			local f = GetPlayerFacing()
+			if IsFiniteNumber(f) then facing = f end
 		end
 
 		local pinScale = M.GetScale()
@@ -365,14 +397,12 @@ do
 			and mapW == lastW and mapH == lastH and rotate == lastRotate and pinScale == lastScale then
 			return
 		end
+		local moved = lastInst == pInst and (pNorth ~= lastNorth or pWest ~= lastWest or facing ~= lastFacing)
+		if moved and type(GetTime) == "function" then
+			movingUntil = GetTime() + MOVING_HOLD
+		end
 		lastInst, lastNorth, lastWest = pInst, pNorth, pWest
 		lastFacing, lastRadius, lastW, lastH, lastRotate, lastScale = facing, viewRadius, mapW, mapH, rotate, pinScale
-
-		local candidates = byInstance[pInst]
-		if not candidates or #candidates == 0 then
-			ReleaseAllPins()
-			return
-		end
 
 		local halfW, halfH = mapW * 0.5, mapH * 0.5
 		local maxBound = viewRadius * 1.4

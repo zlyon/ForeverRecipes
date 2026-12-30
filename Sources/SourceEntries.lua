@@ -261,6 +261,107 @@ function F.HyjalTieredQuestText(qid, linked)
 	return text
 end
 
+-- Returns requiresRep (true if every recorded acquisition route requires faction reputation),
+-- and met (true if the player meets at least one required standing; nil in linked views).
+function F.RecipeReputationStatus(spell, data, linked)
+	if not data then return false, true end
+	local sourceMeta = ns.SourceMeta and ns.SourceMeta[spell]
+	if F.SourceTrainers(spell) or (ns.AutomaticRecipes and ns.AutomaticRecipes[spell]) then
+		return false, true
+	end
+	if sourceMeta then
+		if sourceMeta.spellDrops and #sourceMeta.spellDrops > 0 then return false, true end
+		if sourceMeta.interaction and not sourceMeta.lockedInstance then return false, true end
+		if sourceMeta.teachingItemCraft then return false, true end
+	end
+	local foundRep, anyMet = false, false
+	local function CheckRule(rule)
+		if not rule then return end
+		foundRep = true
+		if not linked and not anyMet and F.SourceReputationRequirement then
+			local rep = F.SourceReputationRequirement(rule, false)
+			if rep and rep.met == true then anyMet = true end
+		end
+	end
+	local autoQuests = ns.AutomaticQuests and ns.AutomaticQuests[spell]
+	if autoQuests then
+		for i = 1, #autoQuests do
+			local qid = autoQuests[i]
+			if qid ~= 8869 and (not F.QuestRaceMatches or F.QuestRaceMatches(qid)) then
+				local qRep = ns.QuestReputation and ns.QuestReputation[qid]
+				if not qRep then return false, true end
+				local rule = F.HyjalTieredQuestRule and F.HyjalTieredQuestRule(qid, linked) or qRep
+				CheckRule(rule)
+			end
+		end
+	end
+	local mine
+	if not linked and UnitFactionGroup then
+		local side = UnitFactionGroup("player")
+		if side == "Horde" then mine = "H" elseif side == "Alliance" then mine = "A" end
+	end
+	local teach = data[5]
+	local items = ns.RecipeItems and ns.RecipeItems[spell]
+	local itemCount = items and #items or (teach and 1 or 0)
+	for i = 1, itemCount do
+		local item = items and items[i] or teach
+		local itemRep = item and ns.RecipeReputation and ns.RecipeReputation[item]
+		if itemRep then
+			CheckRule(itemRep)
+		elseif item then
+			if (ns.Drops and ns.Drops[item] and #ns.Drops[item] > 0)
+				or (ns.OtherDrops and ns.OtherDrops[item] and #ns.OtherDrops[item] > 0) then
+				return false, true
+			end
+			local sellers = ns.Sellers and ns.Sellers[item]
+			if sellers then
+				local offers = ns.VendorReputation and ns.VendorReputation[item]
+				for j = 1, #sellers do
+					local npc = sellers[j]
+					local npcInfo = ns.Npcs and ns.Npcs[npc]
+					local wrongSide = mine and npcInfo and npcInfo[2] and npcInfo[2] ~= mine
+					if not wrongSide and F.IsVendorVisible(spell, npc, linked) then
+						local rule = offers and offers[npc]
+						if not rule then return false, true end
+						if npc == 264797 and rule.specialty and not rule.friendlyAdvice then
+							foundRep = true
+							if not linked and not anyMet then
+								local standing, thisUnlocked = HyjalSpecialtyProgress(item, rule.specialty, false)
+								if thisUnlocked then
+									anyMet = true
+								elseif F.SourceReputationRequirement then
+									local rep = F.SourceReputationRequirement({ rule[1], standing }, false)
+									if rep and rep.met == true then anyMet = true end
+								end
+							end
+						else
+							CheckRule(rule)
+						end
+					end
+				end
+			end
+			local quests = ns.QuestRewards and ns.QuestRewards[item]
+			if quests then
+				for j = 1, #quests do
+					local qid = quests[j]
+					if qid ~= 8869 and (not F.QuestRaceMatches or F.QuestRaceMatches(qid)) then
+						local qRep = ns.QuestReputation and ns.QuestReputation[qid]
+						if not qRep then return false, true end
+						local rule = F.HyjalTieredQuestRule and F.HyjalTieredQuestRule(qid, linked) or qRep
+						CheckRule(rule)
+					end
+				end
+			end
+		end
+	end
+	if sourceMeta and sourceMeta.trainerReputation then
+		CheckRule(sourceMeta.trainerReputation)
+	end
+	if not foundRep then return false, true end
+	if linked then return true, nil end
+	return true, anyMet
+end
+
 -- Source rows. Header/plain rows only have `text`. NPC rows have name (left), where (right-aligned
 -- zone + coordinates) and extra (far right: cost or drop chance). kind "go" rows mark loc on the map
 -- when clicked; kind "item" rows show the item tooltip.

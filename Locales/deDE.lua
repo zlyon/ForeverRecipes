@@ -677,10 +677,27 @@ L["choose 1 of %d"] = "1 von %d wählen"
 L["final choice"] = "letzte Auswahl"
 L["final specialization"] = "letzte Spezialisierung"
 
--- Source locked announcement
-L["MAPS_VENDORS_ANNOUNCEMENT"] = "Schalte Azeroth-, Kontinent- und Zonenkartenmarkierungen getrennt unter Filter > Optionen > Karten & Händler oder über das Weltkartensymbol um (Linksklick: Zone, Rechtsklick: Minikarte, Umschalt + Linksklick: Kontinent, Umschalt + Rechtsklick: Azeroth)."
+L["No reputation"] = "Kein Ruf"
+L["Met standing"] = "Erfüllter Ruf"
+L["Reputation only"] = "Nur Ruf"
+L["Show recipes regardless of reputation requirements."] = "Zeige Rezepte unabhängig von Rufanforderungen."
+L["Hide recipes that require faction reputation to buy, earn, or learn."] = "Blende Rezepte aus, die Fraktionsruf zum Kaufen, Freischalten oder Erlernen erfordern."
+L["Recipes with a non-reputation source stay visible. Preserved across filter resets."] = "Rezepte mit einer rufunabhängigen Quelle bleiben sichtbar. Bleibt beim Zurücksetzen der Filter erhalten."
+L["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."] = "Behalte Rezepte ohne Rufanforderung sowie Rezepte, deren erforderlichen Fraktionsruf du bereits erreichst."
+L["Hides reputation recipes above your current standing. Preserved across filter resets."] = "Blendet Rufrezepte über deinem aktuellen Ruf aus. Bleibt beim Zurücksetzen der Filter erhalten."
+L["Show only recipes that require faction reputation to obtain."] = "Zeige nur Rezepte, die Fraktionsruf zum Erhalten erfordern."
+L["Preserved across filter resets."] = "Bleibt beim Zurücksetzen der Filter erhalten."
+
+-- Reputation filter announcement
+L["REPUTATION_FILTER_ANNOUNCEMENT"] = "Filtere Rezepte nach Fraktionsruf unter Filter > Quelle > Ruf (Alle, Kein Ruf, Erfüllter Ruf, Nur Ruf). Deine Auswahl bleibt beim Zurücksetzen der Filter erhalten, und Saisonal steht jetzt unter Rezeptgegenstand."
 
 -- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+L["UPDATE_2_15_8_TITLE"] = "Ruffilter, AH-Umschalt-Klick und Korrekturen"
+L["UPDATE_2_15_8_HIGHLIGHT_1"] = "Ein Ruffilter (Alle, Kein Ruf, Erfüllter Ruf, Nur Ruf) wurde unter Filter > Quelle hinzugefügt (bleibt beim Zurücksetzen erhalten), und Saisonal steht jetzt unter Rezeptgegenstand."
+L["UPDATE_2_15_8_HIGHLIGHT_2"] = "Umschalt + Linksklick auf ein Rezept bei geöffnetem Auktionshaus sucht bei unerlernter Anleitung nach dem Rezeptgegenstand und bei erlernten Rezepten nach dem hergestellten Gegenstand, während Chat-Links unverändert bleiben."
+L["UPDATE_2_15_8_HIGHLIGHT_3"] = "Details unerlernter Rezepte und Materialien vorhanden zählen jetzt wie bei erlernten Rezepten nur Reagenzien in den Taschen und aktualisieren sich live bei Taschenänderungen."
+L["UPDATE_2_15_8_HIGHLIGHT_4"] = "Controller-Sperre in der Gamepad-Oberfläche beim Verlinken eines Rezepts mit ungesendetem Chattext behoben und die Leerlauf-Last der Minikarten-Händlermarkierungen bei flüssiger Verfolgung reduziert."
+L["UPDATE_2_15_8_HIGHLIGHT_5"] = "Datenbankupdate: Einen fehlerhaften Händlereintrag bei einem Lederverarbeitungs-Muster entfernt."
 L["UPDATE_2_15_7_TITLE"] = "Gamepad-Korrekturen, Favoriten-Sortierung und Fraktionsfilter"
 L["UPDATE_2_15_7_HIGHLIGHT_1"] = "Nicht erhaltbare, beim Aufheben gebundene Rezepte der gegnerischen Fraktion werden für Allianz und Horde jetzt automatisch unter Fehlend ausgeblendet, während handelbare fraktionsübergreifende Rezepte sichtbar bleiben."
 L["UPDATE_2_15_7_HIGHLIGHT_2"] = "Datenbankupdate: Einen fehlerhaften Händlereintrag bei einem Lederverarbeitungs-Muster entfernt."
@@ -695,6 +712,3 @@ L["UPDATE_2_15_5_HIGHLIGHT_1"] = "Schalte Azeroth-, Kontinent- und Zonenkartenma
 L["UPDATE_2_15_4_TITLE"] = "Quellenfilter und Datenbankupdate"
 L["UPDATE_2_15_4_HIGHLIGHT_1"] = "Ein Klick auf das Filter-Zurücksetzen-X behält jetzt deine Auswahl unter Filter > Quelle (Lehrer, Händler, Beute, Quest, Interaktion, Quelle gesperrt und Unbekannt), genau wie Erlernte Rezepte immer anzeigen."
 L["UPDATE_2_15_4_HIGHLIGHT_2"] = "Datenbankupdate: Fertigkeitsanforderung zum Erlernen eines Alchemie-Rezepts korrigiert."
-L["UPDATE_2_15_3_TITLE"] = "Datenbankupdate"
-L["UPDATE_2_15_3_HIGHLIGHT_1"] = "Beutechancen von Kreaturen und Behältern aktualisiert, fehlende NSC-Standorte, Questgeber und Ruffraktionen ergänzt sowie doppelte Händler entfernt."
-L["UPDATE_2_15_3_HIGHLIGHT_2"] = "Unbestätigte Warnungen zu begrenzten Vorräten bei unbegrenzten Händlern entfernt sowie Fertigkeitsanforderungen von Lehrern und Gegenstandsbindungen korrigiert."

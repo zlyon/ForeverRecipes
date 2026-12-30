@@ -68,6 +68,7 @@ FR.GamepadFilterMenu = {}
 	local QOL = "qol"
 	local GATHERING_HELPER = "gathering-helper"
 	local CRAFTSMANS_WRITS = "craftsmans-writs"
+	local REPUTATION = "reputation"
 	local ROW_H = 22
 	local TITLE_H = 22
 	local DIVIDER_H = 9
@@ -91,29 +92,59 @@ FR.GamepadFilterMenu = {}
 		return InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled() == true
 	end
 
-	local function SetLabel(field, label, fontObject, locale)
+	local function NormalizeFontPath(path)
+		return type(path) == "string" and path:lower():gsub("/", "\\") or ""
+	end
+
+	-- Never call SetFont() on container.text: in WoW's client, a local SetFont()
+	-- override on a FontString can remain sticky even after bouncing SetFontObject(),
+	-- causing recycled rows (e.g. rows 10-13 after opening the Language submenu) to
+	-- render in CJK/Korean/Cyrillic faces. Keep container.text pristine and isolate
+	-- non-native script faces onto dedicated per-(fontObject, face) FontStrings.
+	local function PrepareLabel(container, label, fontObject, locale)
 		local target = _G[fontObject]
-		if field._frCustomFont then
-			-- In WoW, SetFont() does not clear a FontString's FontObject pointer,
-			-- so SetFontObject(same) alone is a no-op. Bounce through another
-			-- FontObject first so the engine restores the native FontFamily.
-			local resetFont = (fontObject == "GameFontNormal") and "GameFontHighlight" or "GameFontNormal"
-			field:SetFontObject(resetFont)
-			field._frCustomFont = nil
+		local nativeFile, nativeSize, nativeFlags
+		if target and target.GetFont then
+			nativeFile, nativeSize, nativeFlags = target:GetFont()
 		end
-		field:SetFontObject(fontObject)
 		local face = F.LocalizedTooltipFont and F.LocalizedTooltipFont(label, locale)
-		if face then
-			local _, size, flags = field:GetFont()
-			if not size and target and target.GetFont then
-				_, size, flags = target:GetFont()
+		if face and NormalizeFontPath(face) ~= NormalizeFontPath(nativeFile) then
+			container.localeTexts = container.localeTexts or {}
+			local cacheKey = fontObject .. "|" .. face
+			local field = container.localeTexts[cacheKey]
+			if not field then
+				field = container:CreateFontString(nil, "OVERLAY", fontObject)
+				field:SetJustifyH(container.textJustifyH or "LEFT")
+				if not nativeSize and field.GetFont then
+					nativeFile, nativeSize, nativeFlags = field:GetFont()
+				end
+				if nativeSize then
+					field:SetFont(face, nativeSize, nativeFlags)
+				end
+				container.localeTexts[cacheKey] = field
 			end
-			if size then
-				field:SetFont(face, size, flags)
-				field._frCustomFont = true
+			if container.text then container.text:Hide() end
+			if container.activeLocaleText and container.activeLocaleText ~= field then
+				container.activeLocaleText:Hide()
 			end
+			container.activeLocaleText = field
+			field:ClearAllPoints()
+			field:SetWidth(0)
+			field:SetWordWrap(false)
+			field:SetText(F.LocalizedTooltipText and F.LocalizedTooltipText(label) or label)
+			return field
 		end
+		if container.activeLocaleText then
+			container.activeLocaleText:Hide()
+			container.activeLocaleText = nil
+		end
+		local field = container.text
+		field:SetFontObject(fontObject)
+		field:ClearAllPoints()
+		field:SetWidth(0)
+		field:SetWordWrap(false)
 		field:SetText(label)
+		return field
 	end
 
 	local function CanReload()
@@ -606,19 +637,24 @@ FR.GamepadFilterMenu = {}
 			row.titleIcon:Hide()
 			row.divider:Hide()
 			row.text:Hide()
+			if row.activeLocaleText then
+				row.activeLocaleText:Hide()
+				row.activeLocaleText = nil
+			end
 			if row.actionButton then row.actionButton:Hide() end
 			row.text:ClearAllPoints()
 			row.text:SetWidth(0)
 			row.text:SetWordWrap(false)
 			row.focusBg:Hide()
+			local activeText = row.text
 			local h = ROW_H
 			if item.kind == "divider" then
 				h = DIVIDER_H
 				row.divider:Show()
 			elseif item.kind == "title" then
 				h = TITLE_H
-				SetLabel(row.text, item.label or "", "GameFontNormal")
-				row.text:SetTextColor(1, 0.82, 0)
+				activeText = PrepareLabel(row, item.label or "", "GameFontNormal")
+				activeText:SetTextColor(1, 0.82, 0)
 				local extraW = 12
 				if item.icon then
 					local sz = item.iconSize or 20
@@ -629,19 +665,23 @@ FR.GamepadFilterMenu = {}
 					extraW = sz + 12
 				end
 				local textW
-				textW, h = FitText(row.text, maxColumnWidth - inset * 2 - extraW, h)
-				row.text:SetPoint("LEFT", row, "LEFT", 4, 0)
-				row.text:Show()
+				textW, h = FitText(activeText, maxColumnWidth - inset * 2 - extraW, h)
+				activeText:SetPoint("LEFT", row, "LEFT", 4, 0)
+				activeText:Show()
 				colW[col] = math.max(colW[col], math.ceil(textW) + PAD_X * 2 + extraW)
 			elseif item.kind == "dialogAction" then
 				if not row.actionButton then
 					row.actionButton = F.CreateDialogActionButton(row)
+					row.actionButton.textJustifyH = "CENTER"
 					row.actionButton:SetPoint("CENTER", row, "CENTER")
 					row.actionButton:EnableMouse(false)
 				end
 				local button = row.actionButton
-				SetLabel(button.text, item.label, "GameFontNormal")
-				local width = math.max(108, math.ceil(button.text:GetStringWidth()) + 20)
+				local btnText = PrepareLabel(button, item.label, "GameFontNormal")
+				btnText:SetPoint("CENTER", button, "CENTER", 0, 0)
+				btnText:SetTextColor(1, 0.82, 0)
+				btnText:Show()
+				local width = math.max(108, math.ceil(btnText:GetStringWidth()) + 20)
 				button:SetWidth(width)
 				button:SetAlpha(item.disabled and 0.5 or 1)
 				button:Show()
@@ -654,13 +694,13 @@ FR.GamepadFilterMenu = {}
 				h = 32
 			else
 				h = ROW_H
-				SetLabel(row.text, item.label or "", "GameFontHighlight", item.locale)
+				activeText = PrepareLabel(row, item.label or "", "GameFontHighlight", item.locale)
 				if item.disabled then
-					row.text:SetTextColor(0.5, 0.5, 0.5)
+					activeText:SetTextColor(0.5, 0.5, 0.5)
 				elseif item.color then
-					row.text:SetTextColor(item.color[1], item.color[2], item.color[3])
+					activeText:SetTextColor(item.color[1], item.color[2], item.color[3])
 				else
-					row.text:SetTextColor(1, 1, 1)
+					activeText:SetTextColor(1, 1, 1)
 				end
 				local leftPad = item.leftPad or 6
 				if item.kind == "checkbox" or item.kind == "radio" then
@@ -685,10 +725,10 @@ FR.GamepadFilterMenu = {}
 					rightPad = 22
 				end
 				local textW
-				textW, h = FitText(row.text, maxColumnWidth - inset * 2 - leftPad - rightPad, h)
-				row.text:SetPoint("LEFT", row, "LEFT", leftPad, 0)
-				row.text:SetPoint("RIGHT", row, "RIGHT", -rightPad, 0)
-				row.text:Show()
+				textW, h = FitText(activeText, maxColumnWidth - inset * 2 - leftPad - rightPad, h)
+				activeText:SetPoint("LEFT", row, "LEFT", leftPad, 0)
+				activeText:SetPoint("RIGHT", row, "RIGHT", -rightPad, 0)
+				activeText:Show()
 				colW[col] = math.max(colW[col], math.ceil(textW) + PAD_X * 2 + leftPad + rightPad)
 			end
 			row:SetHeight(h)
@@ -696,7 +736,7 @@ FR.GamepadFilterMenu = {}
 			if panel.guideMenuRows and (item.submenu or item.guideMenu) then panel.guideMenuRows[item.submenu or item.guideMenu] = row end
 			if item.guideTarget and (not panel.guideSectionKey or Guide.IsActiveSection(item.guideTarget)) then
 				panel.guideSectionKey, panel.guideSectionRow = item.guideTarget, row
-				panel.guideSectionText = item.kind == "title" and row.text or nil
+				panel.guideSectionText = item.kind == "title" and activeText or nil
 			end
 			row:SetScript("OnEnter", function(self)
 				ShowRowTooltip(self, item)
@@ -1040,22 +1080,26 @@ FR.GamepadFilterMenu = {}
 				}
 			end
 			list[#list + 1] = { kind = "divider" }
-			list[#list + 1] = { kind = "title", label = L["Seasonal"] }
+			list[#list + 1] = { kind = "title", label = L["Reputation"], guideTarget = REPUTATION }
 			for _, o in ipairs({
-				{ "active", L["Active seasonal only"], L["Show seasonal and Darkmoon Faire recipes only while their world event is active."], L["Default setting. Inactive event recipes are hidden even if their source type is checked."] },
-				{ "all", L["All seasonal"], L["Show all seasonal and Darkmoon Faire recipes regardless of whether their world event is active."], L["Still respects your checked source types above."] },
-				{ "hide", L["Hide seasonal"], L["Hide all seasonal and Darkmoon Faire recipes, even while their world event is active."], L["Overrides checked source types above for seasonal recipes."] },
+				{ "all", L["All"], L["Show recipes regardless of reputation requirements."], nil },
+				{ "hide", L["No reputation"], L["Hide recipes that require faction reputation to buy, earn, or learn."], L["Recipes with a non-reputation source stay visible. Preserved across filter resets."] },
+				{ "met", L["Met standing"], L["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."], L["Hides reputation recipes above your current standing. Preserved across filter resets."] },
+				{ "only", L["Reputation only"], L["Show only recipes that require faction reputation to obtain."], L["Preserved across filter resets."] },
 			}) do
 				local ok, ol, explanation, detail = o[1], o[2], o[3], o[4]
 				list[#list + 1] = {
 					kind = "radio", label = ol, selectable = true,
-					checked = function() return FR.SeasonalFilter() == ok end,
-					action = function() FR.SetSeasonalFilter(ok); activeRebuild() end,
+					guideSection = REPUTATION, guideAction = REPUTATION,
+					checked = function() return FR.ReputationFilter() == ok end,
+					action = function() FR.SetReputationFilter(ok); activeRebuild() end,
 					tooltip = function(tooltip)
 						tooltip:AddLine(ol, 1, 0.82, 0)
 						tooltip:AddLine(explanation, 1, 1, 1, true)
-						tooltip:AddLine(" ")
-						tooltip:AddLine(detail, 0.8, 0.8, 0.8, true)
+						if detail then
+							tooltip:AddLine(" ")
+							tooltip:AddLine(detail, 0.8, 0.8, 0.8, true)
+						end
 					end,
 				}
 			end
@@ -1104,6 +1148,26 @@ FR.GamepadFilterMenu = {}
 							tooltip:AddLine(" ")
 							tooltip:AddLine(L["Applies to learned and missing recipes. Recipes without a teaching item (such as trainer recipes) are hidden."], 0.8, 0.8, 0.8, true)
 						end
+					end,
+				}
+			end
+			list[#list + 1] = { kind = "divider", col = 2 }
+			list[#list + 1] = { kind = "title", label = L["Seasonal"], col = 2 }
+			for _, o in ipairs({
+				{ "active", L["Active seasonal only"], L["Show seasonal and Darkmoon Faire recipes only while their world event is active."], L["Default setting. Inactive event recipes are hidden even if their source type is checked."] },
+				{ "all", L["All seasonal"], L["Show all seasonal and Darkmoon Faire recipes regardless of whether their world event is active."], L["Still respects your checked source types above."] },
+				{ "hide", L["Hide seasonal"], L["Hide all seasonal and Darkmoon Faire recipes, even while their world event is active."], L["Overrides checked source types above for seasonal recipes."] },
+			}) do
+				local ok, ol, explanation, detail = o[1], o[2], o[3], o[4]
+				list[#list + 1] = {
+					kind = "radio", label = ol, selectable = true, col = 2,
+					checked = function() return FR.SeasonalFilter() == ok end,
+					action = function() FR.SetSeasonalFilter(ok); activeRebuild() end,
+					tooltip = function(tooltip)
+						tooltip:AddLine(ol, 1, 0.82, 0)
+						tooltip:AddLine(explanation, 1, 1, 1, true)
+						tooltip:AddLine(" ")
+						tooltip:AddLine(detail, 0.8, 0.8, 0.8, true)
 					end,
 				}
 			end

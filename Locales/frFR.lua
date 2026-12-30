@@ -677,10 +677,27 @@ L["choose 1 of %d"] = "choisir 1 sur %d"
 L["final choice"] = "dernier choix"
 L["final specialization"] = "dernière spécialisation"
 
--- Source locked announcement
-L["MAPS_VENDORS_ANNOUNCEMENT"] = "Activez ou masquez séparément les repères d'Azeroth, des continents et des zones dans Filtre > Options > Cartes et vendeurs ou depuis l'icône de la carte du monde (Clic gauche : Zone, Clic droit : Minicarte, Maj + Clic gauche : Continent, Maj + Clic droit : Azeroth)."
+L["No reputation"] = "Sans réputation"
+L["Met standing"] = "Réputation atteinte"
+L["Reputation only"] = "Réputation uniquement"
+L["Show recipes regardless of reputation requirements."] = "Affiche les recettes quelles que soient leurs exigences de réputation."
+L["Hide recipes that require faction reputation to buy, earn, or learn."] = "Masque les recettes nécessitant une réputation de faction pour être achetées, obtenues ou apprises."
+L["Recipes with a non-reputation source stay visible. Preserved across filter resets."] = "Les recettes disposant d'une source sans réputation restent visibles. Conservé lors de la réinitialisation des filtres."
+L["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."] = "Conserve les recettes sans exigence de réputation et celles dont vous atteignez déjà le rang de faction."
+L["Hides reputation recipes above your current standing. Preserved across filter resets."] = "Masque les recettes de réputation au-dessus de votre rang actuel. Conservé lors de la réinitialisation des filtres."
+L["Show only recipes that require faction reputation to obtain."] = "Affiche uniquement les recettes nécessitant une réputation de faction pour être obtenues."
+L["Preserved across filter resets."] = "Conservé lors de la réinitialisation des filtres."
+
+-- Reputation filter announcement
+L["REPUTATION_FILTER_ANNOUNCEMENT"] = "Filtrez les recettes selon la réputation de faction dans Filtre > Source > Réputation (Tous, Sans réputation, Réputation atteinte, Réputation uniquement). Votre choix est conservé lors de la réinitialisation des filtres, et Saisonnier a été déplacé sous Objet de recette."
 
 -- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+L["UPDATE_2_15_8_TITLE"] = "Filtre de réputation, Maj-clic à l'HV et correctifs"
+L["UPDATE_2_15_8_HIGHLIGHT_1"] = "Ajout d'un filtre Réputation (Tous, Sans réputation, Réputation atteinte, Réputation uniquement) dans Filtre > Source (conservé lors de la réinitialisation) et déplacement de Saisonnier sous Objet de recette."
+L["UPDATE_2_15_8_HIGHLIGHT_2"] = "Maj + clic gauche sur une recette lorsque l'hôtel des ventes est ouvert recherche désormais l'objet de recette pour les recettes non apprises et l'objet fabriqué pour les recettes apprises, tout en conservant les liens de discussion."
+L["UPDATE_2_15_8_HIGHLIGHT_3"] = "Les détails des recettes non apprises et Possède les matériaux ne comptent désormais que les composants dans vos sacs, comme les recettes apprises, avec mise à jour en direct."
+L["UPDATE_2_15_8_HIGHLIGHT_4"] = "Correction d'un blocage de manette en mode Gamepad lors de l'insertion d'un lien de recette avec du texte non envoyé dans la discussion, et réduction du coût au repos des marqueurs de marchands sur la minicarte tout en gardant un suivi fluide."
+L["UPDATE_2_15_8_HIGHLIGHT_5"] = "Mise à jour de la base de données : suppression d'un marchand incorrect sur un patron de travail du cuir."
 L["UPDATE_2_15_7_TITLE"] = "Correctifs manette, tri des Favoris et filtre de faction"
 L["UPDATE_2_15_7_HIGHLIGHT_1"] = "Les recettes liées quand ramassées inaccessibles de la faction adverse sont désormais masquées automatiquement dans Manquantes pour l'Alliance comme pour la Horde, tout en gardant visibles les recettes échangeables entre factions."
 L["UPDATE_2_15_7_HIGHLIGHT_2"] = "Mise à jour de la base de données : suppression d'un vendeur incorrect sur un patron de travail du cuir."
@@ -695,6 +712,3 @@ L["UPDATE_2_15_5_HIGHLIGHT_1"] = "Activez ou masquez séparément les repères d
 L["UPDATE_2_15_4_TITLE"] = "Filtres de source et mise à jour des données"
 L["UPDATE_2_15_4_HIGHLIGHT_1"] = "Cliquer sur la croix de réinitialisation des filtres conserve désormais vos choix dans Filtre > Source (Maître, Vendeur, Butin, Quête, Interactif, Source verrouillée et Inconnu), comme Toujours afficher les recettes apprises."
 L["UPDATE_2_15_4_HIGHLIGHT_2"] = "Mise à jour de la base de données : correction du niveau de compétence requis pour apprendre une recette d'Alchimie."
-L["UPDATE_2_15_3_TITLE"] = "Mise à jour de la base de données"
-L["UPDATE_2_15_3_HIGHLIGHT_1"] = "Mise à jour des taux de butin des créatures et conteneurs, ajout des emplacements de PNJ, donneurs de quêtes et factions de réputation manquants, et suppression des marchands en double."
-L["UPDATE_2_15_3_HIGHLIGHT_2"] = "Suppression des avertissements non confirmés de stock limité sur les marchands à stock illimité et correction des compétences requises chez les maîtres ainsi que des liaisons d'objets."

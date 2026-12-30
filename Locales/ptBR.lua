@@ -677,10 +677,27 @@ L["choose 1 of %d"] = "escolha 1 de %d"
 L["final choice"] = "escolha final"
 L["final specialization"] = "especialização final"
 
--- Source locked announcement
-L["MAPS_VENDORS_ANNOUNCEMENT"] = "Ative ou oculte os marcadores de Azeroth, continentes e zonas separadamente em Filtro > Opções > Mapas e vendedores ou pelo ícone no mapa-múndi (Clique esquerdo: Zona, Clique direito: Minimapa, Shift + Clique esquerdo: Continente, Shift + Clique direito: Azeroth)."
+L["No reputation"] = "Sem reputação"
+L["Met standing"] = "Reputação atingida"
+L["Reputation only"] = "Apenas reputação"
+L["Show recipes regardless of reputation requirements."] = "Mostra receitas independentemente dos requisitos de reputação."
+L["Hide recipes that require faction reputation to buy, earn, or learn."] = "Oculta receitas que exigem reputação de facção para comprar, obter ou aprender."
+L["Recipes with a non-reputation source stay visible. Preserved across filter resets."] = "Receitas com uma fonte sem reputação permanecem visíveis. Mantido ao redefinir filtros."
+L["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."] = "Mantém receitas sem requisito de reputação e receitas cujo nível de reputação você já atingiu."
+L["Hides reputation recipes above your current standing. Preserved across filter resets."] = "Oculta receitas de reputação acima do seu nível atual. Mantido ao redefinir filtros."
+L["Show only recipes that require faction reputation to obtain."] = "Mostra apenas receitas que exigem reputação de facção para obter."
+L["Preserved across filter resets."] = "Mantido ao redefinir filtros."
+
+-- Reputation filter announcement
+L["REPUTATION_FILTER_ANNOUNCEMENT"] = "Filtre receitas por reputação de facção em Filtro > Fonte > Reputação (Todos, Sem reputação, Reputação atingida, Apenas reputação). Sua escolha é mantida ao redefinir filtros, e Sazonal foi movido abaixo de Item da receita."
 
 -- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+L["UPDATE_2_15_8_TITLE"] = "Filtro de reputação, Shift-clique no leilão e correções"
+L["UPDATE_2_15_8_HIGHLIGHT_1"] = "Adicionado filtro de Reputação (Todos, Sem reputação, Reputação atingida, Apenas reputação) em Filtro > Fonte (mantido ao redefinir filtros) e Sazonal foi movido abaixo de Item da receita."
+L["UPDATE_2_15_8_HIGHLIGHT_2"] = "Shift + clique esquerdo em uma receita com a Casa de Leilões aberta agora busca o item da receita em receitas não aprendidas e o item criado nas aprendidas, mantendo os links no bate-papo."
+L["UPDATE_2_15_8_HIGHLIGHT_3"] = "Detalhes de receitas não aprendidas e Tenho materiais agora contam apenas reagentes nas bolsas, igual às receitas aprendidas, com atualização em tempo real."
+L["UPDATE_2_15_8_HIGHLIGHT_4"] = "Corrigido um travamento do controle na interface de Gamepad ao enviar link de receita com texto pendente no bate-papo, e reduzido o custo ocioso dos pinos de vendedores no minimapa mantendo o rastreamento suave."
+L["UPDATE_2_15_8_HIGHLIGHT_5"] = "Atualização do banco de dados: removido um vendedor incorreto de um molde de Couraria."
 L["UPDATE_2_15_7_TITLE"] = "Correções de controle, Favoritos e filtro de facção"
 L["UPDATE_2_15_7_HIGHLIGHT_1"] = "Oculta automaticamente de Faltantes as receitas vinculadas ao apanhar exclusivas da facção oposta tanto para a Aliança quanto para a Horda, mantendo visíveis as receitas negociáveis entre facções."
 L["UPDATE_2_15_7_HIGHLIGHT_2"] = "Atualização do banco de dados: removido um vendedor incorreto de um molde de Couraria."
@@ -695,6 +712,3 @@ L["UPDATE_2_15_5_HIGHLIGHT_1"] = "Ative ou oculte os marcadores de Azeroth, cont
 L["UPDATE_2_15_4_TITLE"] = "Filtros de fonte e atualização do banco de dados"
 L["UPDATE_2_15_4_HIGHLIGHT_1"] = "Clicar no X de redefinir filtros agora mantém suas escolhas em Filtro > Fonte (Treinador, Comerciante, Saque, Missão, Interagível, Fonte bloqueada e Desconhecido), assim como Sempre mostrar receitas aprendidas."
 L["UPDATE_2_15_4_HIGHLIGHT_2"] = "Atualização do banco de dados: corrigido o requisito de perícia para aprender uma receita de Alquimia."
-L["UPDATE_2_15_3_TITLE"] = "Atualização do banco de dados"
-L["UPDATE_2_15_3_HIGHLIGHT_1"] = "Atualizamos as chances de saque de criaturas e recipientes, adicionamos localizações de PNJs, iniciadores de missão e facções de reputação ausentes, e removemos vendedores duplicados."
-L["UPDATE_2_15_3_HIGHLIGHT_2"] = "Removemos avisos não confirmados de estoque limitado em vendedores com estoque ilimitado e corrigimos requisitos de perícia de instrutores e vinculações de itens."

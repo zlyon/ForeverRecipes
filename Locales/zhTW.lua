@@ -677,10 +677,27 @@ L["choose 1 of %d"] = "%d選1"
 L["final choice"] = "最後一項"
 L["final specialization"] = "最後一項專精"
 
--- Source locked announcement
-L["MAPS_VENDORS_ANNOUNCEMENT"] = "可在 篩選 > 選項 > 地圖與商人 中或透過世界地圖圖示獨立切換艾澤拉斯、大陸與區域地圖標記（左鍵：區域，右鍵：小地圖，Shift + 左鍵：大陸，Shift + 右鍵：艾澤拉斯）。"
+L["No reputation"] = "無需聲望"
+L["Met standing"] = "已達聲望"
+L["Reputation only"] = "僅限聲望"
+L["Show recipes regardless of reputation requirements."] = "無論是否需要聲望，皆顯示配方。"
+L["Hide recipes that require faction reputation to buy, earn, or learn."] = "隱藏需要陣營聲望才能購買、取得或學習的配方。"
+L["Recipes with a non-reputation source stay visible. Preserved across filter resets."] = "擁有非聲望取得途徑的配方仍會顯示。重設篩選時會保留此設定。"
+L["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."] = "保留無需聲望的配方以及目前聲望已符合條件的配方。"
+L["Hides reputation recipes above your current standing. Preserved across filter resets."] = "隱藏高於你目前聲望等級的聲望配方。重設篩選時會保留此設定。"
+L["Show only recipes that require faction reputation to obtain."] = "僅顯示需要陣營聲望才能取得的配方。"
+L["Preserved across filter resets."] = "重設篩選時會保留此設定。"
+
+-- Reputation filter announcement
+L["REPUTATION_FILTER_ANNOUNCEMENT"] = "在 篩選 > 來源 > 聲望（全部、無需聲望、已達聲望、僅限聲望）中依陣營聲望篩選配方。重設篩選時會保留你的選擇，節日已移至配方物品下方。"
 
 -- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+L["UPDATE_2_15_8_TITLE"] = "聲望篩選、拍賣場 Shift 點擊與修正"
+L["UPDATE_2_15_8_HIGHLIGHT_1"] = "在篩選 > 來源新增聲望篩選（全部、無需聲望、已達聲望、僅限聲望，重設篩選時保留），並將節日移至配方物品下方。"
+L["UPDATE_2_15_8_HIGHLIGHT_2"] = "開啟拍賣場時 Shift + 左鍵點擊配方，未學配方改為搜尋配方物品，已學配方搜尋成品，同時保留聊天框中的配方連結。"
+L["UPDATE_2_15_8_HIGHLIGHT_3"] = "未學配方詳情與擁有材料現與已學配方一致，僅統計背包中的材料，並在背包變動時即時更新。"
+L["UPDATE_2_15_8_HIGHLIGHT_4"] = "修正手把介面下聊天框留有未送出文字時連結配方導致控制器鎖死的問題，並降低小地圖商人標記在靜止時的效能開銷同時保留流暢追蹤。"
+L["UPDATE_2_15_8_HIGHLIGHT_5"] = "資料庫更新：移除了一個製皮圖樣上錯誤的商人來源。"
 L["UPDATE_2_15_7_TITLE"] = "手把修正、最愛排序與陣營篩選"
 L["UPDATE_2_15_7_HIGHLIGHT_1"] = "自動在缺少清單中隱藏聯盟與部落角色皆無法取得的敵對陣營拾取綁定配方，同時保留可交易的跨陣營配方。"
 L["UPDATE_2_15_7_HIGHLIGHT_2"] = "資料庫更新：移除了一個製皮圖樣上錯誤的商人來源。"
@@ -695,6 +712,3 @@ L["UPDATE_2_15_5_HIGHLIGHT_1"] = "可在 篩選 > 選項 > 地圖與商人 中�
 L["UPDATE_2_15_4_TITLE"] = "來源篩選與資料庫更新"
 L["UPDATE_2_15_4_HIGHLIGHT_1"] = "點擊篩選重設 X 按鈕時，現在會保留「篩選 > 來源」中的勾選（訓練師、商人、掉落、任務、可互動、來源未開放與未知），與「始終顯示已學會配方」一致。"
 L["UPDATE_2_15_4_HIGHLIGHT_2"] = "資料庫更新：修正了一項鍊金配方的學習技能需求。"
-L["UPDATE_2_15_3_TITLE"] = "資料庫更新"
-L["UPDATE_2_15_3_HIGHLIGHT_1"] = "更新了生物與容器掉落率，補充了缺少的 NPC 位置、任務起始人與聲望陣營，並移除了重複商人。"
-L["UPDATE_2_15_3_HIGHLIGHT_2"] = "移除了已確認無限供應商人的未確認限量提示，並修正了訓練師技能需求與物品綁定資訊。"

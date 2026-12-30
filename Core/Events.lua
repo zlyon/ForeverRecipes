@@ -258,6 +258,9 @@ f:SetScript("OnEvent", function(_, event, name, success)
 					elseif not rebuilt and FR.ScrollList and FR.ScrollList.RefreshCounts then
 						FR.ScrollList.RefreshCounts()
 					end
+					if S.panel and S.panel:IsShown() and S.currentSpell and ns.Recipes[S.currentSpell] then
+						F.RenderPanel(FR.page, S.currentSpell)
+					end
 				end
 			end)
 		end
@@ -348,6 +351,10 @@ f:SetScript("OnEvent", function(_, event, name, success)
 		if FR.WorldMapPins then FR.WorldMapPins.Invalidate() end
 		if event == "SKILL_LINES_CHANGED" and FR.page and FR.page:IsVisible() then professionProgressChanged = true end
 		if event == "PLAYER_LEVEL_UP" or event == "SKILL_LINES_CHANGED" then FR.RecipeFilters.QueueProgressRefresh() end
+		if event == "UPDATE_FACTION" and FR.ReputationFilter and FR.ReputationFilter() == "met"
+			and FR.page and FR.page:IsVisible() and not F.IsLinkedView() then
+			FR.RecipeFilters.QueueRefresh()
+		end
 		if event == "TRAIT_CONFIG_UPDATED" then ns.Crafting.InvalidateTalentBonuses() end
 		if FR.page and FR.page:IsVisible() and not refreshQueued then
 			refreshQueued = true

@@ -712,7 +712,10 @@ function F.ChipClick(chip, button)
 		if getInfo then _, link = getInfo(g.item) end
 		if link then
 			if HandleModifiedItemClick then
-				HandleModifiedItemClick(link)
+				if F.HandleModifiedLinkClick then F.HandleModifiedLinkClick(link)
+				else HandleModifiedItemClick(link) end
+			elseif F.InsertChatLink then
+				F.InsertChatLink(link)
 			elseif ChatEdit_InsertLink then
 				ChatEdit_InsertLink(link)
 			end

@@ -304,6 +304,21 @@ function FR.SetSeasonalFilter(mode)
 	end
 end
 
+function FR.ReputationFilter()
+	local mode = ForeverRecipesDB and ForeverRecipesDB.reputationFilter
+	if mode == "hide" or mode == "met" or mode == "only" then return mode end
+	return "all"
+end
+
+function FR.SetReputationFilter(mode)
+	ForeverRecipesDB = ForeverRecipesDB or {}
+	if mode == "hide" or mode == "met" or mode == "only" then
+		ForeverRecipesDB.reputationFilter = mode
+	else
+		ForeverRecipesDB.reputationFilter = nil
+	end
+end
+
 local function IsOpposingFactionBoP(spell, data)
 	local faction = UnitFactionGroup and UnitFactionGroup("player")
 	local mine = faction == "Horde" and "H" or (faction == "Alliance" and "A" or nil)
@@ -336,12 +351,22 @@ function F.MatchesSourceFilter(spell, data, filter, isLearned)
 		if seasonal == "hide" then return false end
 		if seasonal == "active" and not FR.WorldEvents.IsEventActive(eventKey) then return false end
 	end
+	local repMode = FR.ReputationFilter()
+	if repMode ~= "all" and not (repMode == "met" and F.IsLinkedView()) then
+		local requiresRep, met = false, true
+		if F.RecipeReputationStatus then
+			requiresRep, met = F.RecipeReputationStatus(spell, data, F.IsLinkedView())
+		end
+		if repMode == "hide" and requiresRep then return false end
+		if repMode == "met" and requiresRep and not met then return false end
+		if repMode == "only" and not requiresRep then return false end
+	end
 	return MatchesSourceType(spell, data, filter, isLearned)
 end
 
 function F.HasSourceFilter(filter)
 	return filter ~= nil
-		or (ForeverRecipesDB and ForeverRecipesDB.seasonalFilter ~= nil)
+		or (ForeverRecipesDB and (ForeverRecipesDB.seasonalFilter ~= nil or ForeverRecipesDB.reputationFilter ~= nil))
 end
 
 F.APPEARANCE_FILTERS = {
@@ -527,7 +552,7 @@ function FR.MaterialFilter.Predicate()
 		for i = 1, #data[3], 2 do
 			local itemID, quantity = data[3][i], data[3][i + 1]
 			if type(itemID) ~= "number" or type(quantity) ~= "number" or quantity <= 0 then return false end
-			if counts[itemID] == nil then counts[itemID] = getCount and getCount(itemID, true) or 0 end
+			if counts[itemID] == nil then counts[itemID] = getCount and getCount(itemID, false) or 0 end
 			if counts[itemID] < quantity and not (ignore and IsVendorReagent(itemID)) then return false end
 		end
 		return true

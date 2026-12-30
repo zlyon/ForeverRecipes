@@ -6,9 +6,10 @@ local ADDON, ns = ...
 local L = ns.L
 local FR, S, F = ns.FR, ns.state, ns.internal
 
-local WHATS_NEW_ID = "maps-vendors-guide-2.15.5"
+local WHATS_NEW_ID = "reputation-filter-guide-2.15.8"
 
 local olderGuides = {
+	{ id = "maps-vendors-guide-2.15.5", menu = "options", section = "maps-vendors" },
 	{ id = "source-locked-guide-2.12.0", menu = "source", section = "sourceLocked" },
 	{ id = "gathering-helper-guide-2.11.0", menu = "options", section = "gathering-helper" },
 	{ id = "craftsmans-writs-guide-2.9.0", menu = "craftsmans-writs" },
@@ -17,9 +18,9 @@ local olderGuides = {
 local ALERT_ICON = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew"
 
 local currentUpdate = {
-	title = L["Maps & vendors"],
-	guide = { id = WHATS_NEW_ID, menu = "options", section = "maps-vendors" },
-	highlights = { L["MAPS_VENDORS_ANNOUNCEMENT"] },
+	title = L["Reputation"],
+	guide = { id = WHATS_NEW_ID, menu = "source", section = "reputation" },
+	highlights = { L["REPUTATION_FILTER_ANNOUNCEMENT"] },
 }
 
 -- Newest first. Keep only the latest five versions with brief player-facing highlights,
@@ -27,6 +28,11 @@ local currentUpdate = {
 -- Update-history-only locale strings use UPDATE_<major>_<minor>_<patch>_TITLE and
 -- UPDATE_<major>_<minor>_<patch>_HIGHLIGHT_<n> keys; prune dropped versions from all Locales/*.lua.
 local UPDATE_HISTORY = {
+	{
+		version = "2.15.8",
+		title = L["UPDATE_2_15_8_TITLE"],
+		highlights = { L["UPDATE_2_15_8_HIGHLIGHT_1"], L["UPDATE_2_15_8_HIGHLIGHT_2"], L["UPDATE_2_15_8_HIGHLIGHT_3"], L["UPDATE_2_15_8_HIGHLIGHT_4"], L["UPDATE_2_15_8_HIGHLIGHT_5"] },
+	},
 	{
 		version = "2.15.7",
 		title = L["UPDATE_2_15_7_TITLE"],
@@ -46,11 +52,6 @@ local UPDATE_HISTORY = {
 		version = "2.15.4",
 		title = L["UPDATE_2_15_4_TITLE"],
 		highlights = { L["UPDATE_2_15_4_HIGHLIGHT_1"], L["UPDATE_2_15_4_HIGHLIGHT_2"] },
-	},
-	{
-		version = "2.15.3",
-		title = L["UPDATE_2_15_3_TITLE"],
-		highlights = { L["UPDATE_2_15_3_HIGHLIGHT_1"], L["UPDATE_2_15_3_HIGHLIGHT_2"] },
 	},
 }
 

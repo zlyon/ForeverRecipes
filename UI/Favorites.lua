@@ -710,9 +710,10 @@ local function GetGamepadLinkButton(page, form)
 		if not link then return end
 		-- Never call ChatFrame_OpenChat from addon code in Gamepad UI: it calls
 		-- SetFocus -> FloatingChatFrame:SetGamepadFocus -> FrameControlsManager taint.
-		-- Insert immediately if chat is already open; otherwise queue it for the next
+		-- Insert immediately (without focusing) if chat is already open; otherwise queue it for the next
 		-- secure ChatEdit_ActivateChat when the player opens chat normally.
-		local inserted = ChatEdit_InsertLink and ChatEdit_InsertLink(link)
+		local inserted = F.InsertChatLink and F.InsertChatLink(link)
+			or (not F.InsertChatLink and ChatEdit_InsertLink and ChatEdit_InsertLink(link))
 		if not inserted then
 			EnsureChatLinkHook()
 			pendingChatLink = link

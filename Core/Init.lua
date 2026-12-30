@@ -52,6 +52,116 @@ function FR.CallNative(func, ...)
 	return func(...)
 end
 
+local function GetActiveChatWindow()
+	return (ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow())
+		or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
+end
+
+-- Insert a link into chat; returns true if something took it.
+-- In Gamepad UI, never let ChatFrameUtil.InsertLink reach the active chat box: it calls SetFocus,
+-- so OnEditFocusGained -> ActivateChat writes ACTIVE_CHAT_EDIT_BOX and LAST_ACTIVE_CHAT_EDIT_BOX
+-- from addon code. The next chat focus reads them and spreads the taint to the gamepad binding
+-- stack, and closing any panel is then blocked at SetPreferredGamepadInteractTarget().
+-- Chat stays active after losing focus while it holds unsent text, so insert without focusing.
+function F.InsertChatLink(link)
+	if not link then return false end
+	if InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
+		and not (MacroFrameText and MacroFrameText:HasFocus()) then
+		local box = GetActiveChatWindow()
+		if box and box.Insert then
+			box:Insert(link)
+			return true
+		end
+	end
+	return ChatEdit_InsertLink and ChatEdit_InsertLink(link) or false
+end
+
+-- HandleModifiedItemClick, with chat links going through F.InsertChatLink in Gamepad UI.
+function F.HandleModifiedLinkClick(link)
+	if not link then return false end
+	if InputUtil and type(InputUtil.IsGamepadUIEnabled) == "function" and InputUtil.IsGamepadUIEnabled()
+		and IsModifiedClick and IsModifiedClick("CHATLINK") and F.InsertChatLink(link) then
+		return true
+	end
+	return HandleModifiedItemClick and HandleModifiedItemClick(link) or false
+end
+
+local function IsFrameOrDescendant(frame, ancestor)
+	if not (frame and ancestor) then return false end
+	local cur = frame
+	local depth = 0
+	while cur and depth < 16 do
+		if cur == ancestor then return true end
+		cur = cur.GetParent and cur:GetParent() or nil
+		depth = depth + 1
+	end
+	return false
+end
+
+-- True when Shift-clicking a recipe should target an Auction House search rather than chat/macros.
+function F.IsAuctionHouseLinkTarget()
+	local ah = (_G.AuctionHouseFrame and _G.AuctionHouseFrame:IsShown() and _G.AuctionHouseFrame)
+		or (_G.AuctionFrame and _G.AuctionFrame:IsShown() and _G.AuctionFrame)
+		or nil
+	if not ah then return false end
+	if GetActiveChatWindow() then return false end
+	if MacroFrameText and MacroFrameText:HasFocus() then return false end
+	local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+	if focus and not IsFrameOrDescendant(focus, ah)
+		and not (_G.AuctionatorShoppingFrame and IsFrameOrDescendant(focus, _G.AuctionatorShoppingFrame)) then
+		return false
+	end
+	return true
+end
+
+local function ResolveItemLinkOrName(itemID)
+	if type(itemID) ~= "number" or itemID <= 0 then return nil end
+	local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	if getInfo then
+		local _, link = getInfo(itemID)
+		if type(link) == "string" and link ~= "" then return link end
+	end
+	if F.RequestItemData then F.RequestItemData(itemID, "details") end
+	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+	if not name or name == "" then name = ns.ItemNames and ns.ItemNames[itemID] end
+	if type(name) == "string" and name ~= "" then return name end
+	return nil
+end
+
+-- Resolve an item link/name for Auction House Shift-click searches instead of "[Profession: Name]":
+-- unlearned recipes prefer their teaching item (preferring a tradeable item when multiple exist);
+-- learned and trainer-only recipes prefer their crafted output item.
+function F.ResolveAuctionRecipeLink(recipeID, isLearned)
+	if not recipeID then return nil end
+	local data = ns.Recipes and ns.Recipes[recipeID]
+	if not isLearned and data then
+		local teachID = data[5]
+		local items = ns.RecipeItems and ns.RecipeItems[recipeID]
+		if items and #items > 1 and ns.RecipeItemBinding then
+			for _, id in ipairs(items) do
+				if ns.RecipeItemBinding[id] == "none" then
+					teachID = id
+					break
+				end
+			end
+		end
+		local teachLink = ResolveItemLinkOrName(teachID)
+		if teachLink then return teachLink end
+	end
+	if C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
+		local ok, itemLink = pcall(C_TradeSkillUI.GetRecipeItemLink, recipeID)
+		if ok and type(itemLink) == "string" and itemLink ~= "" then return itemLink end
+	end
+	local outID = data and data[4] and data[4][1]
+	local outLink = ResolveItemLinkOrName(outID)
+	if outLink then return outLink end
+	if isLearned and data and data[5] then
+		local teachLink = ResolveItemLinkOrName(data[5])
+		if teachLink then return teachLink end
+	end
+	return nil
+end
+
 function F.IsSecretValue(value)
 	if type(value) == "nil" then return false end
 	if type(issecretvalue) == "function" and issecretvalue(value) then return true end
@@ -320,7 +430,7 @@ function F.RestoreTooltipFontString(fontString, file, size, flags, fontObject)
 		if fontString.GetFont then
 			local restoredFile, restoredSize, restoredFlags = fontString:GetFont()
 			local sameFile = type(restoredFile) == "string" and type(file) == "string"
-				and restoredFile:lower() == file:lower()
+				and restoredFile:lower():gsub("/", "\\") == file:lower():gsub("/", "\\")
 			local sameSize = type(restoredSize) == "number" and type(size) == "number"
 				and math.abs(restoredSize - size) < 0.05
 			if sameFile and sameSize and (restoredFlags or "") == (flags or "") then
@@ -356,7 +466,9 @@ function F.ApplyLocalizedTooltipFonts(tooltip, firstLine)
 			if font and not fonts[line] then
 				local file, size, flags = line:GetFont()
 				local fontObject = line.GetFontObject and line:GetFontObject()
-				if file and size and file ~= font and line:SetFont(font, size, flags) ~= false then
+				local sameFont = type(file) == "string"
+					and file:lower():gsub("/", "\\") == font:lower():gsub("/", "\\")
+				if file and size and not sameFont and line:SetFont(font, size, flags) ~= false then
 					fonts[line] = { file = file, size = size, flags = flags, fontObject = fontObject }
 				end
 				local display = F.LocalizedTooltipText(text)

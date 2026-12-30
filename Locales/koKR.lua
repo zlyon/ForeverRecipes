@@ -677,10 +677,27 @@ L["choose 1 of %d"] = "%d개 중 1개 선택"
 L["final choice"] = "마지막 선택"
 L["final specialization"] = "마지막 전문화"
 
--- Source locked announcement
-L["MAPS_VENDORS_ANNOUNCEMENT"] = "필터 > 옵션 > 지도 및 상인 또는 세계 지도 아이콘에서 아제로스, 대륙, 지역 지도 핀을 개별적으로 전환할 수 있습니다(왼쪽 클릭: 지역, 오른쪽 클릭: 미니맵, Shift + 왼쪽 클릭: 대륙, Shift + 오른쪽 클릭: 아제로스)."
+L["No reputation"] = "평판 없음"
+L["Met standing"] = "평판 충족"
+L["Reputation only"] = "평판 전용"
+L["Show recipes regardless of reputation requirements."] = "평판 요구 사항과 관계없이 모든 제조법을 표시합니다."
+L["Hide recipes that require faction reputation to buy, earn, or learn."] = "구매, 획득 또는 습득에 진영 평판이 필요한 제조법을 숨깁니다."
+L["Recipes with a non-reputation source stay visible. Preserved across filter resets."] = "평판이 필요 없는 획득처가 있는 제조법은 계속 표시됩니다. 필터 초기화 시 유지됩니다."
+L["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."] = "평판 요구가 없는 제조법과 현재 평판으로 조건을 충족하는 제조법을 유지합니다."
+L["Hides reputation recipes above your current standing. Preserved across filter resets."] = "현재 평판보다 높은 평판이 필요한 제조법을 숨깁니다. 필터 초기화 시 유지됩니다."
+L["Show only recipes that require faction reputation to obtain."] = "획득에 진영 평판이 필요한 제조법만 표시합니다."
+L["Preserved across filter resets."] = "필터 초기화 시 유지됩니다."
+
+-- Reputation filter announcement
+L["REPUTATION_FILTER_ANNOUNCEMENT"] = "필터 > 획득처 > 평판(전체, 평판 없음, 평판 충족, 평판 전용)에서 진영 평판별로 제조법을 필터링할 수 있습니다. 선택한 설정은 필터 초기화 시 유지되며, 계절 이벤트는 제조법 아이템 아래로 이동했습니다."
 
 -- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+L["UPDATE_2_15_8_TITLE"] = "평판 필터, 경매장 Shift-클릭 및 수정"
+L["UPDATE_2_15_8_HIGHLIGHT_1"] = "필터 > 획득처에 평판 필터(전체, 평판 없음, 평판 충족, 평판 전용, 필터 초기화 시 유지)를 추가하고 계절 이벤트를 제조법 아이템 아래로 이동했습니다."
+L["UPDATE_2_15_8_HIGHLIGHT_2"] = "경매장이 열린 상태에서 제조법을 Shift + 좌클릭하면 미습득 제조법은 도안 아이템을, 습득한 제조법은 제작 아이템을 검색하며 채팅 링크 기능은 그대로 유지됩니다."
+L["UPDATE_2_15_8_HIGHLIGHT_3"] = "미습득 제조법 상세 정보와 재료 보유 필터가 습득한 제조법과 동일하게 가방 속 재료만 계산하며, 가방 변경 시 즉시 갱신됩니다."
+L["UPDATE_2_15_8_HIGHLIGHT_4"] = "게임패드 UI에서 채팅창에 전송하지 않은 글이 남아 있을 때 제조법을 링크하면 컨트롤러가 잠기는 문제를 수정하고, 부드러운 추적을 유지하면서 미니맵 상인 핀의 대기 부하를 줄였습니다."
+L["UPDATE_2_15_8_HIGHLIGHT_5"] = "데이터베이스 업데이트: 가죽세공 도안에서 잘못된 상인 항목을 제거했습니다."
 L["UPDATE_2_15_7_TITLE"] = "게임패드 수정, 즐겨찾기 정렬 및 진영 필터링"
 L["UPDATE_2_15_7_HIGHLIGHT_1"] = "얼라이언스와 호드 모두 획득할 수 없는 상대 진영 획득 시 귀속 도안을 미습득 목록에서 자동으로 숨기며, 거래 가능한 교차 진영 도안은 계속 표시합니다."
 L["UPDATE_2_15_7_HIGHLIGHT_2"] = "데이터베이스 업데이트: 가죽세공 도안의 잘못된 상인 항목을 제거했습니다."
@@ -695,6 +712,3 @@ L["UPDATE_2_15_5_HIGHLIGHT_1"] = "필터 > 옵션 > 지도 및 상인 또는 세
 L["UPDATE_2_15_4_TITLE"] = "획득처 필터 및 데이터베이스 업데이트"
 L["UPDATE_2_15_4_HIGHLIGHT_1"] = "필터 초기화 X 버튼을 눌러도 항상 배운 제조법 표시와 마찬가지로 필터 > 획득처 선택(기술 전문가, 상인, 드롭, 퀘스트, 상호작용, 잠긴 획득처, 알 수 없음)이 유지됩니다."
 L["UPDATE_2_15_4_HIGHLIGHT_2"] = "데이터베이스 업데이트: 연금술 제조법 습득 숙련도 요구 사항을 수정했습니다."
-L["UPDATE_2_15_3_TITLE"] = "데이터베이스 업데이트"
-L["UPDATE_2_15_3_HIGHLIGHT_1"] = "몬스터 및 상자 드롭률을 갱신하고 누락된 NPC 위치, 퀘스트 시작 NPC, 평판 진영을 추가했으며 중복 상인을 제거했습니다."
-L["UPDATE_2_15_3_HIGHLIGHT_2"] = "무제한 판매 상인의 미확인 한정 판매 경고를 제거하고 전문가 숙련도 요구 사항과 아이템 귀속 정보를 수정했습니다."

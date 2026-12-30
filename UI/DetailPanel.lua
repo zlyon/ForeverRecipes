@@ -324,11 +324,14 @@ local function GetPanel(page)
 			local getInfo = C_Item.GetItemInfo or GetItemInfo
 			local name, link
 			if getInfo then name, link = getInfo(self.itemID) end
-			if link and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
+			if link and (F.HandleModifiedLinkClick and F.HandleModifiedLinkClick(link) or (not F.HandleModifiedLinkClick and HandleModifiedItemClick and HandleModifiedItemClick(link))) then return end
 			FillSearchOnShiftClick(name or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(self.itemID)))
 		elseif self.spellID then
 			local link
-			if C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeLink) == "function" then
+			if F.IsAuctionHouseLinkTarget and F.IsAuctionHouseLinkTarget() and F.ResolveAuctionRecipeLink then
+				link = F.ResolveAuctionRecipeLink(self.spellID, S.panel and S.panel.frLearned == true)
+			end
+			if not link and C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeLink) == "function" then
 				local ok, recipeLink = pcall(C_TradeSkillUI.GetRecipeLink, self.spellID)
 				if ok and type(recipeLink) == "string" and recipeLink ~= "" then link = recipeLink end
 			end
@@ -342,9 +345,13 @@ local function GetPanel(page)
 			end
 			local handled = false
 			if link then
-				handled = HandleModifiedItemClick and HandleModifiedItemClick(link) or false
-				if not handled and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
-					handled = ChatEdit_InsertLink(link) or false
+				handled = (F.HandleModifiedLinkClick and F.HandleModifiedLinkClick(link))
+					or (not F.HandleModifiedLinkClick and HandleModifiedItemClick and HandleModifiedItemClick(link))
+					or false
+				if not handled and IsModifiedClick and IsModifiedClick("CHATLINK") then
+					handled = (F.InsertChatLink and F.InsertChatLink(link))
+						or (not F.InsertChatLink and ChatEdit_InsertLink and ChatEdit_InsertLink(link))
+						or false
 				end
 			end
 			if not handled then
@@ -441,7 +448,7 @@ local function GetReagentButton(p, index)
 		local getInfo = C_Item.GetItemInfo or GetItemInfo
 		if not (getInfo and self.itemID) then return end
 		local name, link = getInfo(self.itemID)
-		if link and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
+		if link and (F.HandleModifiedLinkClick and F.HandleModifiedLinkClick(link) or (not F.HandleModifiedLinkClick and HandleModifiedItemClick and HandleModifiedItemClick(link))) then return end
 		FillSearchOnShiftClick(name or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(self.itemID)))
 	end)
 	-- Resolve the item on use: these buttons are recycled between recipes.
@@ -562,6 +569,7 @@ function F.RenderPanel(page, spell)
 	local maxNameW = metrics and metrics.nameWidth or (cols == 3 and 90 or 108)
 	local textW = math.max(76, math.min(cellW - 46, maxNameW))
 
+	local getCount = C_Item and C_Item.GetItemCount or GetItemCount
 	local reagentVisChanged = false
 	for n = 1, count do
 		local itemID, qty = reagents[n * 2 - 1], reagents[n * 2]
@@ -581,7 +589,7 @@ function F.RenderPanel(page, spell)
 		local col, row = (n - 1) % cols, math.floor((n - 1) / cols)
 		r:SetPoint("TOPLEFT", p.reagentsLabel, "BOTTOMLEFT", 1 + col * cellW, -5.5 - row * rowStep)
 		r.text:SetWidth(textW)
-		local owned = (C_Item.GetItemCount and C_Item.GetItemCount(itemID, true)) or 0
+		local owned = (getCount and getCount(itemID, false)) or 0
 		local name = F.ItemName(itemID)
 		r.text:SetText(("%d/%d %s"):format(owned, qty, name))
 		if owned >= qty then

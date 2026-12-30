@@ -414,7 +414,7 @@ FR.ScrollList = {}
 				for i = 1, #reagents, 2 do
 					local itemID, qty = reagents[i], reagents[i + 1]
 					if type(itemID) ~= "number" or type(qty) ~= "number" or qty <= 0 then return 0 end
-					local have = getCount(itemID, true) or 0
+					local have = getCount(itemID, false) or 0
 					local crafts = math.floor(have / qty)
 					if crafts < minCrafts then minCrafts = crafts end
 					if minCrafts == 0 then return 0 end
@@ -1242,7 +1242,10 @@ FR.ScrollList = {}
 	local function HandleModifiedRecipeClick(entry)
 		if IsModifiedClick and IsModifiedClick("CHATLINK") then
 			local link
-			if C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeLink) == "function" then
+			if F.IsAuctionHouseLinkTarget and F.IsAuctionHouseLinkTarget() and F.ResolveAuctionRecipeLink then
+				link = F.ResolveAuctionRecipeLink(entry.recipeID, entry.learned == true)
+			end
+			if not link and C_TradeSkillUI and type(C_TradeSkillUI.GetRecipeLink) == "function" then
 				local ok, recipeLink = pcall(C_TradeSkillUI.GetRecipeLink, entry.recipeID)
 				if ok and type(recipeLink) == "string" and recipeLink ~= "" then link = recipeLink end
 			end
@@ -1256,7 +1259,10 @@ FR.ScrollList = {}
 			end
 			if link then
 				if HandleModifiedItemClick then
-					HandleModifiedItemClick(link)
+					if F.HandleModifiedLinkClick then F.HandleModifiedLinkClick(link)
+					else HandleModifiedItemClick(link) end
+				elseif F.InsertChatLink then
+					F.InsertChatLink(link)
 				elseif ChatEdit_InsertLink then
 					ChatEdit_InsertLink(link)
 				end

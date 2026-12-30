@@ -697,10 +697,27 @@ local base = {
 	["final choice"] = "final choice",
 	["final specialization"] = "final specialization",
 
-	-- Maps & vendors announcement
-	["MAPS_VENDORS_ANNOUNCEMENT"] = "Toggle Azeroth, Continent, and Zone map pins independently under Filter > Options > Maps & vendors, or from the World Map icon (Left-click: Zone, Right-click: Minimap, Shift + Left-click: Continent, Shift + Right-click: Azeroth).",
+	["No reputation"] = "No reputation",
+	["Met standing"] = "Met standing",
+	["Reputation only"] = "Reputation only",
+	["Show recipes regardless of reputation requirements."] = "Show recipes regardless of reputation requirements.",
+	["Hide recipes that require faction reputation to buy, earn, or learn."] = "Hide recipes that require faction reputation to buy, earn, or learn.",
+	["Recipes with a non-reputation source stay visible. Preserved across filter resets."] = "Recipes with a non-reputation source stay visible. Preserved across filter resets.",
+	["Keep recipes with no reputation requirement and recipes whose faction standing you already meet."] = "Keep recipes with no reputation requirement and recipes whose faction standing you already meet.",
+	["Hides reputation recipes above your current standing. Preserved across filter resets."] = "Hides reputation recipes above your current standing. Preserved across filter resets.",
+	["Show only recipes that require faction reputation to obtain."] = "Show only recipes that require faction reputation to obtain.",
+	["Preserved across filter resets."] = "Preserved across filter resets.",
+
+	-- Reputation filter announcement
+	["REPUTATION_FILTER_ANNOUNCEMENT"] = "Filter recipes by faction reputation under Filter > Source > Reputation (All, No reputation, Met standing, Reputation only). Your choice is preserved across filter resets, and Seasonal moved below Recipe item.",
 
 	-- Update history (latest 5 versions; prune older versions when rotating UPDATE_HISTORY)
+	["UPDATE_2_15_8_TITLE"] = "Reputation filter, AH Shift-click, and fixes",
+	["UPDATE_2_15_8_HIGHLIGHT_1"] = "Added a Reputation filter (All, No reputation, Met standing, Reputation only) under Filter > Source (preserved across filter resets) and moved Seasonal below Recipe item.",
+	["UPDATE_2_15_8_HIGHLIGHT_2"] = "Shift + Left-Clicking a recipe while the Auction House is open now searches for the teaching item on unlearned recipes and the crafted item on learned recipes, while keeping recipe links in chat.",
+	["UPDATE_2_15_8_HIGHLIGHT_3"] = "Unlearned recipe details and Have Materials now count reagents in your bags only, matching learned recipes, and refresh live when your bags change.",
+	["UPDATE_2_15_8_HIGHLIGHT_4"] = "Fixed a Gamepad UI controller lockout when linking a recipe while unsent text is in chat, and reduced idle Minimap vendor pin overhead while preserving smooth tracking.",
+	["UPDATE_2_15_8_HIGHLIGHT_5"] = "Database update: removed an incorrect vendor listing from a Leatherworking pattern.",
 	["UPDATE_2_15_7_TITLE"] = "Gamepad fixes, Favorites sorting, and faction filtering",
 	["UPDATE_2_15_7_HIGHLIGHT_1"] = "Automatically hide unobtainable opposing-faction bind-on-pickup recipes from Missing for both Alliance and Horde characters, while keeping tradeable cross-faction recipes visible.",
 	["UPDATE_2_15_7_HIGHLIGHT_2"] = "Database update: removed an incorrect vendor listing from a Leatherworking pattern.",
@@ -715,9 +732,6 @@ local base = {
 	["UPDATE_2_15_4_TITLE"] = "Source filters and database update",
 	["UPDATE_2_15_4_HIGHLIGHT_1"] = "Clicking the filter-reset X now preserves your Filter > Source selections (Trainer, Vendor, Drop, Quest, Interactable, Source locked, and Unknown), just like Always show learned recipes.",
 	["UPDATE_2_15_4_HIGHLIGHT_2"] = "Database update: corrected an Alchemy recipe learning skill requirement.",
-	["UPDATE_2_15_3_TITLE"] = "Database update",
-	["UPDATE_2_15_3_HIGHLIGHT_1"] = "Refreshed creature and container drop rates, added missing NPC locations, quest starters and reputation factions, and removed duplicate vendors.",
-	["UPDATE_2_15_3_HIGHLIGHT_2"] = "Cleared unconfirmed limited-stock warnings on confirmed unlimited vendors and corrected trainer skill requirements and item bindings.",
 }
 
 ns.L = setmetatable({}, {
