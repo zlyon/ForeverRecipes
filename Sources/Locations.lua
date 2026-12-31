@@ -211,32 +211,234 @@ end
 -- Bundled NPC record: ns.Npcs[id] = { name, faction, { zone, mapID, x, y }, ... }; x/y are percent.
 -- Returns name, location ({ zone, mapID, x, y }; mapID is nil for zone-only data), or nil when
 -- the NPC is unknown or belongs to the other faction.
+local lastQuestieGetter, cachedQuestieLib
+local function NoopQuestieWarning() end
+local function GetQuestieLib()
+	local getter = _G.GetLibQuestieDB
+	if type(getter) == "function" then
+		if getter ~= lastQuestieGetter then
+			lastQuestieGetter = getter
+			local ok, lib = pcall(getter, 5, ADDON, NoopQuestieWarning)
+			cachedQuestieLib = ok and type(lib) == "table" and lib or nil
+		end
+		if cachedQuestieLib then return cachedQuestieLib end
+	end
+	local global = _G.LibQuestieDB
+	if type(global) == "table" then return global end
+end
+
+local function QuestieModule(name)
+	if not QuestieLoader or type(QuestieLoader.ImportModule) ~= "function" then return end
+	local ok, value = pcall(QuestieLoader.ImportModule, QuestieLoader, name)
+	if ok and type(value) == "table" then return value end
+end
+
+local function QuestieRead(kind, id, field)
+	local lib = GetQuestieLib()
+	local entity = lib and lib[kind]
+	local getter = entity and entity.Get
+	if type(getter) ~= "function" then
+		local db = QuestieModule("QuestieDB")
+		getter = db and db["Query" .. (kind == "Npc" and "NPC" or kind) .. "Single"]
+	end
+	if type(getter) ~= "function" then return end
+	local ok, value = pcall(getter, id, field)
+	if ok then return value end
+end
+
+do
+	local entityCache, entityCacheKey = {}, nil
+	local areaCache, zoneIndex = {}, nil
+
+	local SPECIAL_ZONE_LABELS = {
+		["World boss"] = "World boss",
+		["Engineering summon"] = "Engineering summon",
+		["Location not recorded"] = "Location not recorded",
+	}
+
+	local EXPLICIT_AREA_IDS = {
+		["ahn'qiraj"] = 3428,
+		["ahn'qiraj temple"] = 16076,
+		["alterac valley"] = 2597,
+		["arathi basin"] = 3358,
+		["blackrock depths"] = 1584,
+		["blackrock spire"] = 1583,
+		["blackwing lair"] = 2677,
+		["molten core"] = 2717,
+		["ruins of ahn'qiraj"] = 3429,
+		["shen'dralas"] = 16651,
+		["storm cliffs"] = 15532,
+		["temple of ahn'qiraj"] = 16076,
+	}
+
+	local function ActiveNonEnglishClientLocale()
+		local client = GetLocale and GetLocale()
+		if not client or client == "enUS" or client == "enGB" then return nil end
+		if ns.locale and ns.locale ~= client then return nil end
+		return client
+	end
+
+	local function QuestieL10nLocale()
+		local client = ActiveNonEnglishClientLocale()
+		if not client then return nil end
+		local lib = GetQuestieLib()
+		if lib then
+			if type(lib.l10n) == "table" then
+				if lib.l10n.currentLocale ~= client then return nil end
+				if type(lib.l10n.IsAvailable) == "function" then
+					local ok, available = pcall(lib.l10n.IsAvailable)
+					if ok and available == false then return nil end
+				end
+			end
+			return client, lib
+		end
+		local db = QuestieModule("QuestieDB")
+		if db then return client, db end
+	end
+
+	local function LocalizedEntity(kind, id, fallback)
+		if type(id) ~= "number" then return fallback end
+		local client, provider = QuestieL10nLocale()
+		if not client then return fallback end
+		local key = client .. ":" .. tostring(provider)
+		if entityCacheKey ~= key then
+			entityCache, entityCacheKey = { Npc = {}, Quest = {}, Object = {} }, key
+		end
+		local bucket = entityCache[kind]
+		local cached = bucket[id]
+		if cached ~= nil then return cached ~= false and cached or fallback end
+		local value = QuestieRead(kind, id, "name")
+		if type(value) == "string" and value ~= "" then
+			bucket[id] = value
+			return value
+		end
+		bucket[id] = false
+		return fallback
+	end
+
+	function F.LocalizedNpcName(id, fallback)
+		return LocalizedEntity("Npc", id, fallback)
+	end
+
+	function F.LocalizedQuestName(id, fallback)
+		return LocalizedEntity("Quest", id, fallback)
+	end
+
+	function F.LocalizedObjectName(id, fallback)
+		return LocalizedEntity("Object", id, fallback)
+	end
+
+	function F.LocalizedAreaName(areaID, fallback)
+		if type(areaID) ~= "number" or not ActiveNonEnglishClientLocale() then return fallback end
+		local cached = areaCache[areaID]
+		if cached ~= nil then return cached ~= false and cached or fallback end
+		if C_Map and type(C_Map.GetAreaInfo) == "function" then
+			local ok, name = pcall(C_Map.GetAreaInfo, areaID)
+			if ok and type(name) == "string" and name ~= "" then
+				areaCache[areaID] = name
+				return name
+			end
+		end
+		areaCache[areaID] = false
+		return fallback
+	end
+
+	local function ZoneIndex()
+		if zoneIndex then return zoneIndex end
+		zoneIndex = {}
+		local gatheringZones = ns.GatheringData and ns.GatheringData.zones
+		if type(gatheringZones) == "table" then
+			for areaID, zone in pairs(gatheringZones) do
+				if type(zone) == "table" and type(zone[1]) == "string" then
+					local lower = zone[1]:lower()
+					zoneIndex[lower] = zoneIndex[lower] or { areaID = areaID, mapID = zone[2] }
+				end
+			end
+		end
+		if type(ns.Npcs) == "table" then
+			for _, npc in pairs(ns.Npcs) do
+				for i = 3, #npc do
+					local l = npc[i]
+					if type(l) == "table" and type(l[1]) == "string" and type(l[2]) == "number" then
+						local lower = l[1]:lower()
+						local entry = zoneIndex[lower]
+						if not entry then
+							zoneIndex[lower] = { mapID = l[2] }
+						elseif not entry.mapID then
+							entry.mapID = l[2]
+						end
+					end
+				end
+			end
+		end
+		return zoneIndex
+	end
+
+	function F.LocalizedZoneName(zoneName)
+		if type(zoneName) ~= "string" or zoneName == "" then return "" end
+		local special = SPECIAL_ZONE_LABELS[zoneName]
+		if special then return L[special] end
+		if not ActiveNonEnglishClientLocale() then return zoneName end
+		local lower = zoneName:lower()
+		if lower == "dire maul (north)" then
+			local base = F.LocalizedAreaName(2557)
+			return base and ("%s (%s)"):format(base, L["Northern"]) or zoneName
+		end
+		if lower == "scarlet monastery graveyard" then
+			local base = F.LocalizedAreaName(796)
+			return base and ("%s (%s)"):format(base, L["Graveyard"]) or zoneName
+		end
+		local explicitArea = EXPLICIT_AREA_IDS[lower]
+		if explicitArea then
+			local name = F.LocalizedAreaName(explicitArea)
+			if not name and explicitArea == 16076 then name = F.LocalizedAreaName(3428) end
+			if name then return name end
+		end
+		local entrance = ns.FindInstanceEntrance and ns.FindInstanceEntrance(zoneName)
+		if entrance and entrance.zoneIDs and #entrance.zoneIDs == 1 then
+			local name = F.LocalizedAreaName(entrance.zoneIDs[1])
+			if name then return name end
+		end
+		local entry = ZoneIndex()[lower]
+		if entry then
+			local map = entry.mapID and MapInfo(entry.mapID)
+			if map and type(map.name) == "string" and map.name ~= "" then return map.name end
+			if entry.areaID then
+				local name = F.LocalizedAreaName(entry.areaID)
+				if name then return name end
+			end
+		end
+		return zoneName
+	end
+end
+
 function F.NpcInfo(id)
 	local npc = ns.Npcs and ns.Npcs[id]
 	if not npc then return end
 	local faction = npc[2]
 	if faction and faction ~= (UnitFactionGroup("player") == "Horde" and "H" or "A") then return end
+	local npcName = F.LocalizedNpcName(id, npc[1])
 	local faireMap
 	if id == 14828 then -- Gelvas Grimegate travels with the Faire.
 		faireMap = FR.WorldEvents.GetDarkmoonFaireMapID()
-		if not faireMap then return npc[1] end
+		if not faireMap then return npcName end
 	end
 	local zoneOnly
 	for i = 3, #npc do
 		local l = npc[i]
 		if l[2] and (not faireMap or l[2] == faireMap) then
-			return npc[1], { zone = l[1], mapID = l[2], x = l[3], y = l[4], approximate = l.approximate }
+			return npcName, { zone = l[1], mapID = l[2], x = l[3], y = l[4], approximate = l.approximate }
 		end
 		zoneOnly = zoneOnly or { zone = l[1] }
 	end
 	if not faireMap and zoneOnly then
 		local entrance = ns.FindInstanceEntrance and ns.FindInstanceEntrance(zoneOnly.zone)
 		if entrance then
-			return npc[1], { zone = zoneOnly.zone, mapID = entrance.mapID, x = entrance.x, y = entrance.y, keepZoneName = true }
+			return npcName, { zone = zoneOnly.zone, mapID = entrance.mapID, x = entrance.x, y = entrance.y, keepZoneName = true }
 		end
-		return npc[1], zoneOnly
+		return npcName, zoneOnly
 	end
-	return npc[1], nil
+	return npcName, nil
 end
 
 function F.IsNpcInClosedInstance(id)
@@ -290,16 +492,16 @@ function F.LocationName(loc)
 	if not loc or type(loc.zone) ~= "string" then return "" end
 	-- Keep the raw zone for map pins. Interior coordinates point to the instance entrance.
 	local instance = loc.zone:match("^Inside (.+)$")
-	if instance then return (instance:gsub(" %(entrance%)$", "")) end
+	if instance then return F.LocalizedZoneName((instance:gsub(" %(entrance%)$", ""))) end
 	local outside = loc.zone:match("^Outside (.+) entrance$")
-	if outside then return ns.Format("Outside %s entrance", outside) end
+	if outside then return ns.Format("Outside %s entrance", F.LocalizedZoneName(outside)) end
 	if loc.zone:lower():find("entrance", 1, true) then
 		local name = loc.zone:match("^(.+) [Ee]ntrance$")
-		return name and ns.Format("%s entrance", name) or loc.zone
+		return name and ns.Format("%s entrance", F.LocalizedZoneName(name)) or F.LocalizedZoneName(loc.zone)
 	end
-	if loc.keepZoneName then return loc.zone end
+	if loc.keepZoneName then return F.LocalizedZoneName(loc.zone) end
 	local map = loc.mapID and MapInfo(loc.mapID)
-	return map and map.name or loc.zone
+	return map and map.name or F.LocalizedZoneName(loc.zone)
 end
 
 function F.LocationText(loc)
@@ -322,16 +524,22 @@ function F.QuestStarterLocation(loc)
 end
 
 function F.QuestStarterEntry(start)
-	if not start.name then return end
+	local name = start.name
+	if start.npcID then name = F.LocalizedNpcName(start.npcID, name)
+	elseif start.objectID then name = F.LocalizedObjectName(start.objectID, name)
+	elseif start.itemId and C_Item and C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(start.itemId) or name end
+	if not name then return end
 	local loc = F.QuestStarterLocation(start.location)
-	return {name = L["Start: "] .. start.name, where = F.Colored(F.LocationText(loc), "66ccff"),
+	return {name = L["Start: "] .. name, where = F.Colored(F.LocationText(loc), "66ccff"),
 		kind = start.itemId and "item" or loc and loc.mapID and "go" or nil,
-		id = start.itemId, loc = loc, title = start.name}
+		id = start.itemId, loc = loc, title = name}
 end
 
 function F.QuestName(id, recordedName)
 	local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)
 	if type(title) == "string" and title ~= "" then return title end
+	local localized = F.LocalizedQuestName(id)
+	if type(localized) == "string" and localized ~= "" then return localized end
 	local quest = ns.Quests and ns.Quests[id]
 	return recordedName or (quest and quest[1]) or ns.Format("Quest %d", id)
 end
@@ -339,22 +547,8 @@ end
 -- Read optional quest details on demand. Never copy provider data through this runtime adapter,
 -- infer reward relationships, or overwrite an explicit bundled value (including empty lists).
 do
-	local function module(name)
-		if not QuestieLoader or type(QuestieLoader.ImportModule) ~= "function" then return end
-		local ok, value = pcall(QuestieLoader.ImportModule, QuestieLoader, name)
-		if ok and type(value) == "table" then return value end
-	end
-	local function read(kind, id, field)
-		local entity = LibQuestieDB and LibQuestieDB[kind]
-		local getter = entity and entity.Get
-		if type(getter) ~= "function" then
-			local db = module("QuestieDB")
-			getter = db and db["Query" .. (kind == "Npc" and "NPC" or kind) .. "Single"]
-		end
-		if type(getter) ~= "function" then return end
-		local ok, value = pcall(getter, id, field)
-		if ok then return value end
-	end
+	local module = QuestieModule
+	local read = QuestieRead
 	local function spawn(kind, id)
 		local spawns = read(kind, id, "spawns")
 		if type(spawns) ~= "table" then return end
@@ -404,7 +598,8 @@ do
 		if races == nil then races = read("Quest", id, "requiredRaces") end
 		local _, _, raceID
 		if UnitRace then _, _, raceID = UnitRace("player") end
-		local masks = LibQuestieDB and LibQuestieDB.Enum and LibQuestieDB.Enum.raceMaskById
+		local lib = GetQuestieLib()
+		local masks = lib and lib.Enum and lib.Enum.raceMaskById
 		local flag = masks and masks[raceID] or (fallback and campingRaceFlags[raceID])
 		-- Use the provider's encoding: custom race IDs need not be bit positions.
 		-- Arithmetic also preserves Skyborne flags above the 32-bit range.
@@ -430,12 +625,15 @@ do
 		local q = {}
 		for key, value in pairs(primary or {}) do q[key] = value end
 		if q.name == nil then q.name = read("Quest", id, "name") end
+		local localizedName = F.LocalizedQuestName(id)
+		if localizedName then q.name = localizedName end
 		for _, field in ipairs({"requiredLevel", "requiredSkill"}) do
 			if q[field] == nil then q[field] = read("Quest", id, field) end
 		end
 		if q.side == nil then
 			local races = read("Quest", id, "requiredRaces")
-			local masks = LibQuestieDB and LibQuestieDB.Enum and LibQuestieDB.Enum.factionRaceMasks
+			local lib = GetQuestieLib()
+			local masks = lib and lib.Enum and lib.Enum.factionRaceMasks
 			local db = module("QuestieDB")
 			masks = masks or (db and db.raceKeys and {Alliance = db.raceKeys.ALL_ALLIANCE, Horde = db.raceKeys.ALL_HORDE})
 			if type(races) == "number" and races > 0 and masks then
@@ -467,8 +665,16 @@ do
 							if kind == "Npc" and fallback and fallback.npcID == starter and (not location or not location.uiMapId) then
 								location = fallback.location
 							end
-							q.starts[#q.starts + 1] = {name = read(kind, starter, "name") or (kind .. " " .. starter),
+							local starterName = read(kind, starter, "name")
+							if not starterName then
+								if kind == "Item" then starterName = F.ItemName(starter)
+								elseif kind == "Npc" then starterName = ns.Format("NPC %d", starter)
+								else starterName = ns.Format("Object %d", starter) end
+							end
+							q.starts[#q.starts + 1] = {name = starterName,
 								location = location,
+								npcID = kind == "Npc" and starter or nil,
+								objectID = kind == "Object" and starter or nil,
 								itemId = kind == "Item" and starter or nil}
 						end
 					end
@@ -740,7 +946,7 @@ function F.SourceReputationRequirement(req, linked)
 	local factionData = FactionData(factionID)
 	local factionName = (factionData and type(factionData.name) == "string" and factionData.name ~= "" and factionData.name)
 		or (ns.ReputationFactionNames and ns.ReputationFactionNames[factionID])
-		or ("Faction " .. tostring(factionID))
+		or ns.Format("Faction %d", factionID)
 	local requiredLabel = StandingLabel(minReaction)
 	local result = {
 		factionID = factionID,

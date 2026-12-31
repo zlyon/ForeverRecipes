@@ -82,7 +82,7 @@ do
 			if VendorAllowed(seller, side) and not seen[seller.npc] then
 				seen[seller.npc] = true
 				local npc = ns.Npcs and ns.Npcs[seller.npc]
-				local name = npc and npc[1] or (L["Vendor "] .. seller.npc)
+				local name = npc and (F.LocalizedNpcName and F.LocalizedNpcName(seller.npc, npc[1]) or npc[1]) or (L["Vendor "] .. seller.npc)
 				local faction = (npc and npc[2]) or seller.faction
 				local locations = {}
 				for i = 3, #(npc or {}) do

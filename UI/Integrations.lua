@@ -254,7 +254,7 @@ local function GetUnlearnedQuantityDialog(panel, baseLevel)
 	if ButtonFrameTemplate_HidePortrait then pcall(ButtonFrameTemplate_HidePortrait, dialog) end
 	if ButtonFrameTemplate_HideButtonBar then pcall(ButtonFrameTemplate_HideButtonBar, dialog) end
 	if dialog.Inset and dialog.Inset.Hide then dialog.Inset:Hide() end
-	local titleText = AUCTIONATOR_L_SEARCH_FOR_QUANTITY or (ns.L["Search"] .. " (" .. (AUCTIONATOR_L_QUANTITY or "Quantity") .. ")")
+	local titleText = AUCTIONATOR_L_SEARCH_FOR_QUANTITY or (ns.L["Search"] .. " (" .. (AUCTIONATOR_L_QUANTITY or ns.L["Quantity"]) .. ")")
 	if dialog.SetTitle then
 		pcall(dialog.SetTitle, dialog, titleText)
 	elseif dialog.TitleText then
@@ -263,7 +263,7 @@ local function GetUnlearnedQuantityDialog(panel, baseLevel)
 
 	local label = dialog:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	label:SetPoint("LEFT", dialog, "LEFT", 16, -13)
-	label:SetText(AUCTIONATOR_L_QUANTITY or "Quantity")
+	label:SetText(AUCTIONATOR_L_QUANTITY or ns.L["Quantity"])
 	dialog.label = label
 
 	local okBox, editBox = pcall(CreateFrame, "EditBox", nil, dialog, "InputBoxTemplate")

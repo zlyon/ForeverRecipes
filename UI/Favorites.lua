@@ -1275,7 +1275,7 @@ function FR.Favorites.ShowContextMenu(owner, recipe)
 	FR.Favorites.Sync(recipe)
 	local menu = EnsureContextMenu()
 	contextRecipe = recipe
-	local text = recipe.favorite and (BATTLE_PET_UNFAVORITE or "Remove Favorite") or (BATTLE_PET_FAVORITE or "Set Favorite")
+	local text = recipe.favorite and (BATTLE_PET_UNFAVORITE or L["Unfavorite"]) or (BATTLE_PET_FAVORITE or L["Favorite"])
 	menu.item.label:SetText(text)
 	local textW = menu.item.label.GetStringWidth and menu.item.label:GetStringWidth() or 90
 	menu:SetSize(math.max(126, math.ceil(textW) + 32), 34)

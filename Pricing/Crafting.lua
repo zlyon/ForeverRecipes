@@ -515,7 +515,7 @@ local function VendorPrice(itemID)
 				observedNpcs[npc] = true
 				if not best or record.unit < best then
 					best = record.unit
-					bestSource = { kind = "vendor", name = npcData and npcData[1] or (L["Vendor "] .. npcText),
+					bestSource = { kind = "vendor", name = npcData and (F.LocalizedNpcName and F.LocalizedNpcName(npc, npcData[1]) or npcData[1]) or (L["Vendor "] .. npcText),
 						base = record.price, stack = record.stack, observed = true }
 				end
 			end
@@ -528,7 +528,9 @@ local function VendorPrice(itemID)
 		if allowed and bundle and bundle > 0 and seller.reported then
 			local unit = bundle / math.max(1, stack)
 			if not best or unit < best then
-				best, bestSource = unit, { kind = "vendor", name = seller.name or (npcData and npcData[1]) or (L["Vendor "] .. tostring(npc)),
+				local sellerName = seller.name or (npcData and npcData[1])
+				if sellerName and npc and F.LocalizedNpcName then sellerName = F.LocalizedNpcName(npc, sellerName) end
+				best, bestSource = unit, { kind = "vendor", name = sellerName or (L["Vendor "] .. tostring(npc)),
 					base = bundle, stack = stack, reported = true, repUnknown = true, observedAt = seller.observedAt }
 			end
 		elseif allowed and bundle and bundle > 0 then
@@ -537,7 +539,9 @@ local function VendorPrice(itemID)
 			local adjustedBundle, reputationBundle = DiscountVendorBundle(bundle, repDiscount, bartering)
 			local adjusted = math.floor(adjustedBundle / math.max(1, stack) + 0.5)
 			if not best or adjusted < best then
-				best, bestSource = adjusted, { kind = "vendor", name = seller.name or (npcData and npcData[1]) or (L["Vendor "] .. tostring(npc)),
+				local sellerName = seller.name or (npcData and npcData[1])
+				if sellerName and npc and F.LocalizedNpcName then sellerName = F.LocalizedNpcName(npc, sellerName) end
+				best, bestSource = adjusted, { kind = "vendor", name = sellerName or (L["Vendor "] .. tostring(npc)),
 					base = bundle, stack = stack, repDiscount = repDiscount or 0, repFactionID = repFactionID,
 					reputationBundle = reputationBundle, repReaction = reaction, repName = repName,
 					repUnknown = repDiscount == nil }
@@ -667,9 +671,9 @@ end
 
 local function CooldownText(seconds)
 	if not seconds or seconds <= 0 then return nil end
-	if seconds >= 86400 * 3 and seconds % 86400 == 0 then return (seconds / 86400) .. "d CD" end
-	if seconds >= 3600 then return math.floor(seconds / 3600 + 0.5) .. "h CD" end
-	return math.floor(seconds / 60 + 0.5) .. "m CD"
+	if seconds >= 86400 * 3 and seconds % 86400 == 0 then return ns.Format("%dd CD", seconds / 86400) end
+	if seconds >= 3600 then return ns.Format("%dh CD", math.floor(seconds / 3600 + 0.5)) end
+	return ns.Format("%dm CD", math.floor(seconds / 60 + 0.5))
 end
 
 function Crafting.CooldownText(seconds)

@@ -113,7 +113,8 @@ ns.CrossFactionSources = function(data)
 	for _, nid in ipairs(ns.Sellers[teach] or {}) do
 		local npc = ns.Npcs and ns.Npcs[nid]
 		if npc and npc[2] and npc[2] ~= mine then
-			sources[#sources + 1] = ns.Format("%s vendor: %s", L[opposite], npc[1])
+			local name = F.LocalizedNpcName and F.LocalizedNpcName(nid, npc[1]) or npc[1]
+			sources[#sources + 1] = ns.Format("%s vendor: %s", L[opposite], name)
 		end
 	end
 	for _, id in ipairs(ns.QuestRewards[teach] or {}) do
@@ -549,7 +550,13 @@ function F.SourceEntries(spell, data, proximity, expanded)
 			add({text = F.Colored(L["Other drops"], "ffd100"), header = true, group = "drop", section = "world"})
 			local ordered = {}
 			for _, row in ipairs(others) do
-				ordered[#ordered + 1] = {name = row.name, dropChance = row.chance,
+				local name = row.name
+				local fishZone = type(name) == "string" and name:match("^Fishing: (.+)$")
+				if fishZone then
+					local localizedZone = F.LocalizedZoneName and F.LocalizedZoneName(fishZone) or fishZone
+					name = ns.Format("%s: %s", L["Fishing"], localizedZone)
+				end
+				ordered[#ordered + 1] = {name = name, dropChance = row.chance,
 					extra = type(row.chance) == "number" and ("%s%%"):format(row.chance) or L["Chance unknown"]}
 			end
 			table.sort(ordered, function(a,b)
@@ -687,10 +694,13 @@ function F.SourceEntries(spell, data, proximity, expanded)
 		end
 		add({text = L["Interactable"], group = "interactable", locked = locked})
 		local npc = interaction.npcID and ns.Npcs[interaction.npcID]
-		local name = npc and npc[1] or (interaction.npcID == 14401 and "Krixix")
+		local fallbackName = npc and npc[1] or (interaction.npcID == 14401 and "Krixix")
+		local name = (interaction.npcID and F.LocalizedNpcName and F.LocalizedNpcName(interaction.npcID, fallbackName))
+			or fallbackName
 			or (interaction.objectID == 179552 and L["Schematic on the floor"])
 			or (spell == 24266 and L["Wall tablet"]) or L["Interactable"]
-		add({name = name, title = ns.Format("%s entrance", zone), loc = loc or {zone = zone},
+		local displayZone = F.LocalizedZoneName and F.LocalizedZoneName(zone) or zone
+		add({name = name, title = ns.Format("%s entrance", displayZone), loc = loc or {zone = zone},
 			kind = loc and "go", detail = interactionDetail(interaction)})
 	end
 	if showLocked then

@@ -774,7 +774,10 @@ function F.DecorateEstimateRow(_, row, node)
 				end
 				if recoveryMode == "auctionCost" or recoveryMode == "bestCost" then
 					GameTooltip:AddLine(L["Uses listed AH prices; sales are not guaranteed."], 1, 0.75, 0.4, true)
-					if m.outputSource then GameTooltip:AddLine(L["AH price source: "] .. m.outputSource, 0.8, 0.8, 0.8) end
+					if m.outputSource then
+						local sourceLabel = m.outputSource == "AH scan" and L["AH scan"] or m.outputSource
+						GameTooltip:AddLine(L["AH price source: "] .. sourceLabel, 0.8, 0.8, 0.8)
+					end
 					if m.outputAge then GameTooltip:AddLine(ns.Format("Auction scan age: %s days", m.outputAge), 0.8, 0.8, 0.8) end
 				end
 				if recoveryMode == "deCost" or recoveryMode == "bestCost" then

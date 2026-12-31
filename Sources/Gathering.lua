@@ -321,7 +321,7 @@ function G.Entries(line, matchesName, pendingItems)
 					local ok, info = pcall(C_Map.GetMapInfo, zone[2])
 					if ok then mapInfo = info end
 				end
-				local baseName = (mapInfo and mapInfo.name) or zone[1]
+				local baseName = (mapInfo and mapInfo.name) or (F.LocalizedAreaName and F.LocalizedAreaName(zoneID)) or zone[1]
 				local splits = FISHING_SPLIT_ZONES[zoneID]
 				if splits then
 					for _, split in ipairs(splits) do
@@ -492,13 +492,14 @@ local function ZoneEntrance(zoneID)
 	return byFaction[faction]
 end
 
-local function ZoneLabel(zone, entrance, info)
+local function ZoneLabel(zone, entrance, info, zoneID)
+	local areaName = zoneID and F.LocalizedAreaName and F.LocalizedAreaName(zoneID)
 	if entrance then
-		local label = ns.Format("%s entrance", zone[1])
+		local label = ns.Format("%s entrance", areaName or zone[1])
 		if entrance.pvp then label = label .. " " .. F.Colored("(PvP)", "ff6a4d") end
 		return label
 	end
-	return info and info.name or zone[1]
+	return (info and info.name) or areaName or zone[1]
 end
 
 function G.MarkZone(mapID, x, y)
@@ -550,7 +551,8 @@ local function SkinningLocation(entry, zoneID, name)
 	end
 	local names = {}
 	for _, id in ipairs(examples) do
-		names[#names + 1] = data.skinningCreatureNames[id]
+		local fallback = data.skinningCreatureNames[id]
+		names[#names + 1] = F.LocalizedNpcName and F.LocalizedNpcName(id, fallback) or fallback
 	end
 	return displayName, levelRange, names
 end
@@ -566,7 +568,7 @@ function G.Destinations(entry, skill)
 		if seen[key] then return end
 		seen[key] = true
 		local info = MapInfo(mapID)
-		local name = ZoneLabel(zone, entrance, info)
+		local name = ZoneLabel(zone, entrance, info, zoneID)
 		local x, y = entrance and entrance.x or 50, entrance and entrance.y or 50
 		candidates[#candidates + 1] = {
 			name = name, zoneID = zoneID, destinationMapID = mapID, available = CanMark(mapID),
@@ -629,7 +631,7 @@ function G.HoverLocations(entry, skill)
 		seen[key] = true
 		local info = MapInfo(mapID)
 		zones[#zones + 1] = {
-			name = ZoneLabel(zone, entrance, info),
+			name = ZoneLabel(zone, entrance, info, zoneID),
 			available = CanMark(mapID),
 		}
 	end
@@ -647,7 +649,7 @@ function G.ZoneDestination(zoneID)
 	local x, y = entrance and entrance.x or 50, entrance and entrance.y or 50
 	return {
 		zoneID = zoneID,
-		name = ZoneLabel(zone, entrance, info),
+		name = ZoneLabel(zone, entrance, info, zoneID),
 		mapID = mapID,
 		x = x,
 		y = y,
@@ -688,12 +690,18 @@ local function BuildNodeIndex()
 			for _, id in ipairs(sources) do
 				local node = data.nodes[id]
 				if node and type(node[1]) == "string" then
-					local key = node[1]:lower()
 					local bands = node[3] or (primary and primary[2] == node[2] and primary[3]) or nil
-					local existing = byName[key]
-					if not existing or (bands and not existing.bands) then
-						byName[key] = { line = line, required = node[2], bands = bands }
+					local function register(label)
+						if type(label) ~= "string" or label == "" then return end
+						local key = label:lower()
+						local existing = byName[key]
+						if not existing or (bands and not existing.bands) then
+							byName[key] = { line = line, required = node[2], bands = bands }
+						end
 					end
+					register(node[1])
+					local localized = F.LocalizedObjectName and F.LocalizedObjectName(id)
+					if localized and localized ~= node[1] then register(localized) end
 				end
 			end
 		end

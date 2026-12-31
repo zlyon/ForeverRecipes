@@ -76,6 +76,7 @@ FR.GamepadFilterMenu = {}
 	local PAD_Y = 10
 	local MIN_W = 196
 	local COL_GAP = 16
+	local SUB_INDENT = 14
 	local mainPanel, subPanel, dismissFrame, footer, navArrow, activePanel, ownerBtn, activePage, activeRebuild, activeHistory
 	local secureReloadBtn, secureReloadWatcher
 	local pendingLanguageApply, pendingLanguageOverride
@@ -702,11 +703,16 @@ FR.GamepadFilterMenu = {}
 				else
 					activeText:SetTextColor(1, 1, 1)
 				end
-				local leftPad = item.leftPad or 6
+				local indent = item.indent and (type(item.indent) == "number" and item.indent or SUB_INDENT) or 0
+				local leftPad = (item.leftPad or 6) + indent
 				if item.kind == "checkbox" or item.kind == "radio" then
+					row.checkBox:ClearAllPoints()
+					row.checkBox:SetPoint("LEFT", row, "LEFT", 4 + indent, 0)
 					row.checkBox:Show()
 					ApplyCheckArt(row.checkBox, row.checkTick, item.checked and item.checked() == true, item.kind == "radio")
-					leftPad = 24
+					if row.checkBox.SetAlpha then row.checkBox:SetAlpha(item.disabled and 0.5 or 1) end
+					if row.checkTick.SetAlpha then row.checkTick:SetAlpha(item.disabled and 0.5 or 1) end
+					leftPad = 24 + indent
 				end
 				if item.leadIcon and row.leadIcon then
 					row.leadIcon:ClearAllPoints()
@@ -863,7 +869,7 @@ FR.GamepadFilterMenu = {}
 			}
 			local canIgnoreVendor = not F.IsLinkedView() and makeable
 			list[#list + 1] = {
-				kind = "checkbox", label = L["Ignore vendor reagents"], selectable = canIgnoreVendor, disabled = not canIgnoreVendor,
+				kind = "checkbox", label = L["Ignore vendor reagents"], indent = true, selectable = canIgnoreVendor, disabled = not canIgnoreVendor,
 				checked = function() return ForeverRecipesDB.ignoreVendorReagents == true end,
 				action = function()
 					if F.IsLinkedView() or not F.OnlyShowMakeableRecipes() then return end
@@ -1260,7 +1266,7 @@ FR.GamepadFilterMenu = {}
 				if ck == "categories" then
 					local canCatGroup = F.RequestedSortMode() == "categories"
 					list[#list + 1] = {
-						kind = "checkbox", label = L["Learned categories first"], selectable = canCatGroup, disabled = not canCatGroup, sortGroup = "categories",
+						kind = "checkbox", label = L["Learned categories first"], indent = true, selectable = canCatGroup, disabled = not canCatGroup, sortGroup = "categories",
 						checked = function() return F.LearnedCategoriesFirst() end,
 						action = function()
 							if F.RequestedSortMode() ~= "categories" then return end
@@ -1491,7 +1497,7 @@ FR.GamepadFilterMenu = {}
 				end,
 			}
 			list[#list + 1] = {
-				kind = "checkbox", label = L["Only my professions"], selectable = useSubcraft, disabled = not useSubcraft, col = 2,
+				kind = "checkbox", label = L["Only my professions"], indent = true, selectable = useSubcraft, disabled = not useSubcraft, col = 2,
 				checked = function() return ForeverRecipesDB.subcraftOwnProfessionsOnly == true end,
 				action = function()
 					if ForeverRecipesDB.useSubcraftCost ~= true then return end
@@ -1508,7 +1514,7 @@ FR.GamepadFilterMenu = {}
 				end,
 			}
 			list[#list + 1] = {
-				kind = "checkbox", label = L["Include cooldown recipes"], selectable = useSubcraft, disabled = not useSubcraft, col = 2,
+				kind = "checkbox", label = L["Include cooldown recipes"], indent = true, selectable = useSubcraft, disabled = not useSubcraft, col = 2,
 				checked = function() return ForeverRecipesDB.subcraftIncludeCooldowns == true end,
 				action = function()
 					if ForeverRecipesDB.useSubcraftCost ~= true then return end
@@ -1725,8 +1731,25 @@ FR.GamepadFilterMenu = {}
 					tooltip:AddLine(L["Requires World Map pins, Minimap pins, or Vendor hover recipes to be checked."], 0.8, 0.8, 0.8, true)
 				end,
 			}
+			local pinProfSelectable = mapPinsEnabled or minimapPinsEnabled
+			list[#list + 1] = {
+				kind = "checkbox", label = L["BoP recipes only"], selectable = pinProfSelectable, disabled = not pinProfSelectable, col = 2,
+				guideAction = MAPS_AND_VENDORS,
+				checked = function() return FR.WorldMapPins and FR.WorldMapPins.IsBopOnly() or false end,
+				action = function()
+					if not (FR.WorldMapPins and (FR.WorldMapPins.IsEnabled() or (FR.MinimapPins and FR.MinimapPins.IsEnabled()))) then return end
+					FR.WorldMapPins.SetBopOnly(not FR.WorldMapPins.IsBopOnly())
+				end,
+				tooltip = function(tooltip)
+					tooltip:AddLine(L["BoP recipes only"], 1, 0.82, 0)
+					tooltip:AddLine(L["Only show bind-on-pickup recipe items on World Map and Minimap pins."], 1, 1, 1, true)
+					tooltip:AddLine(" ")
+					tooltip:AddLine(L["Hides tradeable vendor recipes. Does not affect Vendor hover recipes."], 0.8, 0.8, 0.8, true)
+					tooltip:AddLine(" ")
+					tooltip:AddLine(L["Requires World Map pins or Minimap pins to be checked."], 0.8, 0.8, 0.8, true)
+				end,
+			}
 			if hasPinProfessions then
-				local pinProfSelectable = mapPinsEnabled or minimapPinsEnabled
 				list[#list + 1] = { kind = "title", label = L["Map pin professions"], col = 2 }
 				for _, prof in ipairs(pinProfessions) do
 					local line, profName = prof.line, prof.name

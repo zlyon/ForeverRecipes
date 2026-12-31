@@ -160,6 +160,22 @@ do
 		if FR.MinimapPins then FR.MinimapPins.Invalidate() end
 	end
 
+	function M.IsBopOnly()
+		return ForeverRecipesDB and ForeverRecipesDB.mapPinBopOnly == true or false
+	end
+
+	function M.SetBopOnly(enabled)
+		ForeverRecipesDB = ForeverRecipesDB or {}
+		ForeverRecipesDB.mapPinBopOnly = enabled and true or nil
+		indexDirty = true
+		if FR.MinimapPins then FR.MinimapPins.Invalidate() end
+		if InCombatLockdown and InCombatLockdown() then
+			toggleRefreshPending = true
+			return
+		end
+		M.Refresh()
+	end
+
 	local function SanitizeScale(value)
 		if type(value) ~= "number" or value ~= value or math.abs(value) >= math.huge then
 			return 1
@@ -621,6 +637,8 @@ do
 		end
 
 		local hiddenQuartermaster = OpposingCentaurVendor()
+		local bopOnly = M.IsBopOnly()
+		local binding = bopOnly and ns.RecipeItemBinding or nil
 		for npcID, vendor in pairs(vendorsByID) do
 			table.sort(vendor.recipes, function(a, b)
 				if vendor.profCount > 1 and a.profName ~= b.profName then
@@ -634,10 +652,19 @@ do
 			end)
 
 			local allEnabled = true
-			for line in pairs(vendor.profSet) do
-				if not M.IsProfessionEnabled(line) then
-					allEnabled = false
-					break
+			if bopOnly then
+				for _, r in ipairs(vendor.recipes) do
+					if not M.IsProfessionEnabled(r.line) or not (binding and r.teachItem and binding[r.teachItem] == "onPickup") then
+						allEnabled = false
+						break
+					end
+				end
+			else
+				for line in pairs(vendor.profSet) do
+					if not M.IsProfessionEnabled(line) then
+						allEnabled = false
+						break
+					end
 				end
 			end
 			local pinVendor = nil
@@ -648,7 +675,7 @@ do
 				local filteredProfSet = {}
 				local filteredProfCount = 0
 				for _, r in ipairs(vendor.recipes) do
-					if M.IsProfessionEnabled(r.line) then
+					if M.IsProfessionEnabled(r.line) and (not bopOnly or (binding and r.teachItem and binding[r.teachItem] == "onPickup")) then
 						filteredRecipes[#filteredRecipes + 1] = r
 						if not filteredProfSet[r.line] then
 							filteredProfSet[r.line] = true

@@ -287,7 +287,7 @@ local function AddSubcraftChildren(reagents, depth)
 				indent, sub.name, sub.quantity, CostColumnGoldIcons(sub.subtotal), sc.recipeName, suffix), { 0.78, 0.86, 0.96 })
 			AddSubcraftChildren(sc.reagents, depth + 1)
 		else
-			local src = (sub.source and sub.source.kind == "vendor") and (sub.source.name or L["Vendor"]) or "AH"
+			local src = (sub.source and sub.source.kind == "vendor") and (sub.source.name or L["Vendor"]) or L["AH"]
 			AddCostTooltipDetail(("%s· %s × %d (%s · %s)"):format(
 				indent, sub.name, sub.quantity, CostColumnGoldIcons(sub.subtotal), src), { 0.72, 0.72, 0.72 })
 		end
@@ -328,9 +328,9 @@ local function ShowCraftCostTooltip(owner, detail)
 				if cd then notes[#notes + 1] = cd end
 				if sc.directUnit then
 					local saved = sc.directUnit - sc.unit
-					local vsLabel = (sc.directSource and sc.directSource.kind == "vendor") and "vendor" or "AH"
+					local vsLabel = (sc.directSource and sc.directSource.kind == "vendor") and L["Vendor"] or L["AH"]
 					if saved >= 0.5 then
-						notes[#notes + 1] = L["saves "] .. CostColumnGoldIcons(saved) .. "/ea vs " .. vsLabel
+						notes[#notes + 1] = ns.Format("saves %s/ea vs %s", CostColumnGoldIcons(saved), vsLabel)
 					end
 				else
 					notes[#notes + 1] = L["AH unavailable"]
@@ -567,7 +567,9 @@ local function ShowProfitTooltip(owner, detail)
 	for _, material in ipairs(metric.deMaterials or {}) do AddPrice(material.source, material.age) end
 	CollectReagentAuctionPrices(owner.costDetail and owner.costDetail.reagents, ages, sources)
 	local names = {}
-	for source in pairs(sources) do names[#names + 1] = source end
+	for source in pairs(sources) do
+		names[#names + 1] = source == "AH scan" and L["AH scan"] or source
+	end
 	table.sort(names)
 	if #names > 0 then
 		tip:AddLine(L["Auction prices: "] .. table.concat(names, ", "), 0.75, 0.85, 1, true)

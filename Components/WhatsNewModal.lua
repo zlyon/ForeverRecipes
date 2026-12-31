@@ -29,6 +29,11 @@ local currentUpdate = {
 -- UPDATE_<major>_<minor>_<patch>_HIGHLIGHT_<n> keys; prune dropped versions from all Locales/*.lua.
 local UPDATE_HISTORY = {
 	{
+		version = "2.15.9",
+		title = L["UPDATE_2_15_9_TITLE"],
+		highlights = { L["UPDATE_2_15_9_HIGHLIGHT_1"], L["UPDATE_2_15_9_HIGHLIGHT_2"], L["UPDATE_2_15_9_HIGHLIGHT_3"], L["UPDATE_2_15_9_HIGHLIGHT_4"] },
+	},
+	{
 		version = "2.15.8",
 		title = L["UPDATE_2_15_8_TITLE"],
 		highlights = { L["UPDATE_2_15_8_HIGHLIGHT_1"], L["UPDATE_2_15_8_HIGHLIGHT_2"], L["UPDATE_2_15_8_HIGHLIGHT_3"], L["UPDATE_2_15_8_HIGHLIGHT_4"], L["UPDATE_2_15_8_HIGHLIGHT_5"] },
@@ -47,11 +52,6 @@ local UPDATE_HISTORY = {
 		version = "2.15.5",
 		title = L["UPDATE_2_15_5_TITLE"],
 		highlights = { L["UPDATE_2_15_5_HIGHLIGHT_1"] },
-	},
-	{
-		version = "2.15.4",
-		title = L["UPDATE_2_15_4_TITLE"],
-		highlights = { L["UPDATE_2_15_4_HIGHLIGHT_1"], L["UPDATE_2_15_4_HIGHLIGHT_2"] },
 	},
 }
 
@@ -330,7 +330,7 @@ function F.HookWhatsNew(page, frame, filterDropdown)
 		if not page:IsVisible() or (InCombatLockdown and InCombatLockdown()) then return end
 		if ForeverRecipesDB and ForeverRecipesDB.seenAnnouncement == WHATS_NEW_ID then return end
 		if not card then
-			card = CreateStyledDialog("ForeverRecipesWhatsNew", 460, "What’s new in ForeverRecipes")
+			card = CreateStyledDialog("ForeverRecipesWhatsNew", 460, L["What's new in ForeverRecipes"])
 			local heading = card.inset:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 			heading:SetPoint("TOPLEFT", 16, -14)
 			heading:SetWidth(404)
@@ -356,7 +356,7 @@ function F.HookWhatsNew(page, frame, filterDropdown)
 	local function ShowHistory()
 		if not frame:IsVisible() then return end
 		if not history then
-			history = CreateStyledDialog("ForeverRecipesChangelog", 500, "ForeverRecipes changelog")
+			history = CreateStyledDialog("ForeverRecipesChangelog", 500, L["ForeverRecipes changelog"])
 			local scroll = CreateFrame("ScrollFrame", "ForeverRecipesChangelogScroll", history.inset)
 			scroll:SetPoint("TOPLEFT", 12, -10)
 			scroll:SetPoint("BOTTOMRIGHT", -24, 10)
